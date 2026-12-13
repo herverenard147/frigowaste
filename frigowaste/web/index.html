@@ -15,13 +15,22 @@
   <p class="mute">Calcule a partir du rythme appris (prior 3,5 coupures par mois, puis vos propres coupures) et de l'heure de la journee.</p></div>
  <div class="card"><h2>Heures de debut des coupures</h2><div id="hours"></div></div>
  <div class="card"><h2>Dernieres coupures</h2><div id="recent"></div></div>
+ <div class="card"><h2>Le modele est-il meilleur que le prior sur vos coupures ?</h2><div id="check"></div></div>
  <div class="card"><h2>Ce que le systeme sait</h2><p id="learn" class="mute"></p></div>
 </section>
 <section id="plan">
  <div class="card"><h2>Appareils</h2>
   <p class="mute">Valeurs d'exemple a remplacer par vos mesures (puissance moyenne en kW, perte en FCFA par heure une fois eteint, heures que l'appareil peut rester eteint sans perte).</p>
   <table id="loads"><thead><tr><th>Nom</th><th>kW</th><th>Perte FCFA/h</th><th>Grace (h)</th><th></th></tr></thead><tbody></tbody></table>
-  <p><button class="act sec" id="addload">+ appareil</button></p></div>
+  <p><button class="act sec" id="addload">+ appareil</button></p>
+  <details><summary>Mesurer la puissance moyenne d'un appareil</summary><div class="row" style="margin-top:.5rem">
+   <div><label>Prise-wattmetre: watts</label><input id="m_w" type="number" min="0" step="1"></div>
+   <div><label>Part du temps en marche (0 a 1)</label><input id="m_d" type="number" min="0" max="1" step="0.05" value="1"></div>
+   <div><label>ou compteur: kWh debut</label><input id="m_k0" type="number" step="0.01"></div>
+   <div><label>kWh fin</label><input id="m_k1" type="number" step="0.01"></div>
+   <div><label>heures ecoulees</label><input id="m_h" type="number" min="0" step="0.5"></div>
+   <button class="act sec" id="m_go">Calculer</button> <b id="m_out"></b></div>
+   <p class="mute">Un frigo ou une chambre froide s'arrete et redemarre: la meilleure mesure est l'energie (kWh) sur 24 h divisee par 24. Copiez le resultat dans la colonne kW.</p></details></div>
  <div class="card"><h2>Source de secours</h2><div class="row">
   <div><label>Groupe (kW)</label><input id="gen_kw" type="number" step="0.1" min="0.1"></div>
   <div><label>Carburant dans le reservoir (L)</label><input id="fuel_l" type="number" step="0.5" min="0.5"></div>
@@ -46,6 +55,9 @@
   <div><label>Fin</label><input id="oend" type="datetime-local"></div>
   <button class="act" id="oadd">Ajouter</button> <a href="/api/outages.csv" download="coupures.csv">Exporter CSV</a></div>
   <p class="err" id="logerr"></p></div>
+ <div class="card"><h2>Importer un fichier (CSV start,end)</h2><textarea id="itext" placeholder="start,end&#10;2026-01-01T10:00,2026-01-01T11:30"></textarea>
+  <p><button class="act" id="iadd">Importer</button> <span class="err" id="ierr"></span></p>
+  <p class="mute">Toutes les lignes sont verifiees avant import: une seule erreur annule tout.</p></div>
  <div class="card"><h2>Journal</h2><div id="logtable"></div></div>
 </section>
 <section id="sensor">

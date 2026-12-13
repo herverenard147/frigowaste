@@ -51,9 +51,14 @@ async function loadDash() {
     h('div', { class: 'card' }, h('div', { class: 'kpi' }, Math.round(s.learning.weight_data * 100) + ' %'), h('div', { class: 'mute' }, 'poids de vos donnees (' + s.learning.n + ' coupures) face au prior')));
   $('risk').replaceChildren(...Object.entries(s.risk_next).map(([hh, p]) => h('div', {}, h('div', { class: 'kpi' }, Math.round(p * 100) + ' %'), h('div', { class: 'mute' }, 'dans les ' + hh + ' h'))));
   $('hours').replaceChildren(barChart(s.hour_profile, 3));
-  $('recent').replaceChildren(table(['Debut', 'Fin', 'Duree', 'Source'], s.recent.map((o) => [o.start.replace('T', ' '), o.end.replace('T', ' '), fmtH(o.hours), tag(o.source)])));
+  $('recent').replaceChildren(table(['Debut', 'Fin', 'Duree', 'Source', ''], s.recent.map((o) => [o.start.replace('T', ' '), o.end.replace('T', ' '), fmtH(o.hours), tag(o.source), delBtn(o.id)])));
+  const c = s.model_check;
+  $('check').replaceChildren(c.tested === 0 ? h('p', { class: 'mute' }, c.note) : h('div', {},
+    table(['Modele', 'Erreur moyenne (CRPS, h)'], [['prior seul', c.crps_prior], ['vos coupures', c.crps_data], ['vos coupures + heure + enchainement', c.crps_context]]),
+    h('p', {}, h('b', {}, c.note), ' (' + c.tested + ' coupures testees, chacune prevue avec les seules coupures precedentes; plus petit = meilleur).')));
   $('learn').textContent = 'Au depart le systeme suppose: ' + s.learning.prior + '. Il pondere ensuite vos coupures selon l\'heure de la journee et le delai depuis la coupure precedente. Plus le contexte est precis, moins il y a d\'exemples comparables (' + s.learning.n_eff + ' equivalents) et plus il revient au prior. Observe depuis ' + s.learning.window_days + ' jours.' + (s.learning.n < 20 ? ' Moins de 20 coupures: estimations fragiles.' : '');
 }
+const delBtn = (id) => h('button', { class: 'act sec', 'aria-label': 'supprimer', onclick: async () => { if (confirm('Supprimer cette coupure du journal ?')) { await api('/api/outage/delete', { id }); await loadDash(); await loadLog(); } } }, 'x');
 const tag = (t) => h('span', { class: 'tag' }, t);
 function table(head, rows) {
   if (!rows.length) return h('p', { class: 'mute' }, 'Aucune donnee.');
@@ -130,7 +135,7 @@ $('analyse').onclick = async () => {
 /* ---- journal ---- */
 async function loadLog() {
   const s = await api('/api/state');
-  $('logtable').replaceChildren(table(['Debut', 'Fin', 'Duree', 'Source'], s.recent.map((o) => [o.start.replace('T', ' '), o.end.replace('T', ' '), fmtH(o.hours), tag(o.source)])));
+  $('logtable').replaceChildren(table(['Debut', 'Fin', 'Duree', 'Source', ''], s.recent.map((o) => [o.start.replace('T', ' '), o.end.replace('T', ' '), fmtH(o.hours), tag(o.source), delBtn(o.id)])));
 }
 $('oadd').onclick = async () => {
   try { $('logerr').textContent = ''; await api('/api/outage', { start: $('ostart').value, end: $('oend').value }); await loadLog(); await loadDash(); }
@@ -139,3 +144,12 @@ $('oadd').onclick = async () => {
 
 loadConfig().catch(() => {}); loadDash().catch((e) => { $('banner').textContent = 'Erreur: ' + e.message; });
 setInterval(() => loadDash().catch(() => {}), 30000);
+
+$('iadd').onclick = async () => { try { $('ierr').textContent = ''; const r = await api('/api/import', { text: $('itext').value }); $('ierr').textContent = r.imported + ' coupures importees.'; await loadLog(); await loadDash(); } catch (e) { $('ierr').textContent = e.message; } };
+$('m_go').onclick = async () => {
+  try {
+    const kwh = $('m_k0').value !== '' || $('m_k1').value !== '';
+    const body = kwh ? { kwh_start: parseFloat($('m_k0').value), kwh_end: parseFloat($('m_k1').value), hours: parseFloat($('m_h').value) } : { watts: parseFloat($('m_w').value), duty: parseFloat($('m_d').value) };
+    $('m_out').textContent = (await api('/api/measure', body)).kw + ' kW en moyenne';
+  } catch (e) { $('m_out').textContent = e.message; }
+};

@@ -12,11 +12,13 @@ Two signals, no extra hardware needed for the first:
 """
 import sqlite3
 import time
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from .outages import Outage
 
 GAP_S = 180.0
+BOOT_TOL_S = 60.0       # boot time estimates may drift (clock sync)
 MIN_OUTAGE_S = 20.0     # shorter blips are ignored
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS beats (ts REAL PRIMARY KEY);
@@ -51,14 +53,29 @@ class Store:
         self.db.execute("DELETE FROM beats WHERE ts < ?", (now - 7 * 86400,))
         self.db.commit()
 
-    def startup(self, now=None):
-        """Call once when the server starts. Returns the detected outage id or None."""
+    @staticmethod
+    def read_uptime():
+        try:
+            return float(Path("/proc/uptime").read_text().split()[0])
+        except (OSError, ValueError, IndexError):
+            return None
+
+    def startup(self, now=None, uptime="auto"):
+        """Call once when the server starts. Returns the detected outage id or None.
+        If the operating system did not reboot (same boot time as at the previous start), only the server
+        process stopped: that is a crash or a manual restart, not a power cut, and nothing is recorded."""
         now = time.time() if now is None else now
+        up = self.read_uptime() if uptime == "auto" else uptime
+        boot = None if up is None else now - up
+        prev_boot = self.meta_get("boot")
+        rebooted = boot is None or prev_boot is None or abs(boot - float(prev_boot)) > BOOT_TOL_S
         last = self.db.execute("SELECT MAX(ts) FROM beats").fetchone()[0]
         clean = self.meta_get("clean_shutdown") == "1"
         found = None
-        if last is not None and not clean and now - last > GAP_S:
+        if last is not None and not clean and now - last > GAP_S and rebooted:
             found = self.add_outage(last, now, "auto-gap")
+        if boot is not None:
+            self.meta_set("boot", str(boot))
         self.meta_set("clean_shutdown", "0")
         self.beat(now)
         return found
@@ -101,6 +118,15 @@ class Store:
         cur = self.db.execute("INSERT INTO outages(start,end,source) VALUES(?,?,?)", (start, end, source))
         self.db.commit()
         return cur.lastrowid
+
+    def rows(self, n=20):
+        out = self.db.execute("SELECT id,start,end,source FROM outages WHERE end IS NOT NULL ORDER BY start DESC LIMIT ?", (n,)).fetchall()
+        return [{"id": i, "start": self._local(a), "end": self._local(b), "source": src} for i, a, b, src in out]
+
+    def delete(self, oid):
+        cur = self.db.execute("DELETE FROM outages WHERE id=? AND end IS NOT NULL", (oid,))
+        self.db.commit()
+        return cur.rowcount == 1
 
     def closed(self):
         rows = self.db.execute("SELECT start,end,source FROM outages WHERE end IS NOT NULL ORDER BY start").fetchall()

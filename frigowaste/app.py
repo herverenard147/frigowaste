@@ -30,6 +30,14 @@ class App:
     def __init__(self, store, products_path="data/products.json", rooms_path="data/rooms.json", clock=time.time):
         self.store, self.products_path, self.rooms_path, self.clock = store, products_path, rooms_path, clock
 
+    def model_check(self):
+        """Walk-forward test of the model on the shop's own cuts, recomputed only when the number of cuts changes."""
+        outs = self.store.outages()
+        key = (len(outs), outs[-1].end if outs else None)
+        if getattr(self, "_chk_key", None) != key:
+            self._chk, self._chk_key = learn.check(outs), key
+        return self._chk
+
     # -- context of the current or next cut
     def _context(self, now):
         outs = self.store.outages()
@@ -54,8 +62,9 @@ class App:
         now = self.clock()
         outs, op, elapsed, hour, gap = self._context(now)
         window = max(self.store.window_days(now), 1e-6)
-        info = learn.belief(outs)[1]
-        sc, _ = learn.scenarios(outs, elapsed, hour, gap)
+        chk = self.model_check()
+        info = learn.belief(outs, params=chk["params"])[1]
+        sc, _ = learn.scenarios(outs, elapsed, hour, gap, params=chk["params"])
         sc_sorted = sorted(sc)
         risk = {str(h): round(learn.risk_next(outs, window, self.store._local(now).hour, h), 3) for h in (1, 3, 6, 12)}
         s = outlib.summary(outs, window_days=max(window, 1.0)) if outs else None
@@ -69,8 +78,9 @@ class App:
             "remaining_h": {"median": round(sc_sorted[len(sc) // 2], 2), "p90": round(sc_sorted[int(len(sc) * 0.9)], 2)},
             "hour_profile": [round(x, 3) for x in prof],
             "risk_next": risk,
-            "recent": [{"start": o.start.isoformat(timespec="minutes"), "end": o.end.isoformat(timespec="minutes"),
-                        "hours": round(o.hours, 2), "source": src} for o, src in reversed(self.store.closed()[-20:])],
+            "model_check": chk,
+            "recent": [{"id": r["id"], "start": r["start"].isoformat(timespec="minutes"), "end": r["end"].isoformat(timespec="minutes"),
+                        "hours": round((r["end"] - r["start"]).total_seconds() / 3600, 2), "source": r["source"]} for r in self.store.rows(20)],
         }
 
     # -- configuration kept in the database
@@ -129,7 +139,7 @@ class App:
         if refill is not None:
             budget = outlib.fuel_budget(fuel_l, learn.cuts_per_day(outs, window), refill)
         try:
-            sc, info = learn.scenarios(outs, elapsed, hour, gap)
+            sc, info = learn.scenarios(outs, elapsed, hour, gap, params=self.model_check()["params"])
         except ValueError as e:
             raise BadRequest(str(e))
         adj = [Load(ld.name, ld.kw, ld.loss_per_h, max(0.0, ld.grace_h - elapsed)) for ld in loads]
@@ -180,6 +190,55 @@ class App:
         if d.tzinfo is None:
             d = d.replace(tzinfo=self.store.tz)
         return d.timestamp()
+
+    def delete_outage(self, body):
+        if not isinstance(body.get("id"), int) or not self.store.delete(body["id"]):
+            raise BadRequest("no such closed outage")
+        return {"deleted": body["id"]}
+
+    def import_csv(self, body):
+        """CSV with columns start,end (ISO 8601). All rows are checked first; nothing is stored if one is bad."""
+        import csv as _csv
+        text = body.get("text") or ""
+        rows = []
+        for n, r in enumerate(_csv.DictReader(text.splitlines()), start=2):
+            try:
+                rows.append((self._iso_to_ts(r["start"]), self._iso_to_ts(r["end"])))
+            except (KeyError, TypeError, ValueError) as e:
+                raise BadRequest(f"line {n}: invalid row ({e})")
+        if not rows or len(rows) > 5000:
+            raise BadRequest("between 1 and 5000 rows expected")
+        rows.sort()
+        for (a, b), (c, d) in zip(rows, rows[1:]):
+            if c < b:
+                raise BadRequest("rows overlap each other")
+        if any(b <= a or b - a < 20 for a, b in rows):
+            raise BadRequest("each row needs end after start, at least 20 s")
+        for a, b in rows:
+            if self.store.db.execute("SELECT 1 FROM outages WHERE start < ? AND COALESCE(end, 1e18) > ?", (b, a)).fetchone():
+                raise BadRequest("a row overlaps an outage already stored")
+        for a, b in rows:
+            self.store.add_outage(a, b, "import")
+        return {"imported": len(rows)}
+
+    @staticmethod
+    def measure(body):
+        """Average power from a meter: either watts and duty cycle, or two kWh readings and the hours between."""
+        try:
+            if "kwh_start" in body:
+                h = float(body["hours"])
+                e = float(body["kwh_end"]) - float(body["kwh_start"])
+                if h <= 0 or e < 0:
+                    raise ValueError("hours must be > 0 and kwh_end >= kwh_start")
+                kw = e / h
+            else:
+                w, duty = float(body["watts"]), float(body.get("duty", 1.0))
+                if w <= 0 or not 0 < duty <= 1:
+                    raise ValueError("watts > 0 and 0 < duty <= 1")
+                kw = w * duty / 1000
+        except (KeyError, TypeError, ValueError) as e:
+            raise BadRequest(f"invalid measure: {e}")
+        return {"kw": round(kw, 3)}
 
     def export_csv(self):
         lines = ["start,end,source"]

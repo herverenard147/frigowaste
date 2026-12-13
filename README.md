@@ -49,12 +49,13 @@ python3 -m frigowaste.serve --host 0.0.0.0 --token SECRET   # reachable from a p
 Tabs: dashboard (live cut status, expected remaining time, risk of a new cut in 1/3/6/12 h, start-hour chart), backup plan (editable loads and generator, instant recompute), cold room (paste CSV or hand notes, chart, plan), journal, sensor. No dependency beyond Python 3 stdlib.
 
 ## It learns on its own
-- **Detection with no typing.** (1) Self-watch: the server writes a heartbeat every minute; if it restarts after a silence over 3 min without a clean shutdown, the gap is recorded as a cut (source `auto-gap`). Works on a machine with no battery (Raspberry Pi, desktop). (2) A phone left charging opens `/phone.html` and reports mains lost / back using the Battery API (Android Chrome); events carry their real timestamp and are queued if the server is itself down. (3) Any sensor can POST `{"ok": false}` / `{"ok": true}` to `/api/mains`. Cuts under 20 s are ignored. A crash looks like a cut to (1); the source column lets you audit.
+- **Detection with no typing.** (1) Self-watch: the server writes a heartbeat every minute; if it restarts after a silence over 3 min without a clean shutdown, the gap is recorded as a cut (source `auto-gap`). Works on a machine with no battery (Raspberry Pi, desktop). (2) A phone left charging opens `/phone.html` and reports mains lost / back using the Battery API (Android Chrome); events carry their real timestamp and are queued if the server is itself down. (3) Any sensor can POST `{"ok": false}` / `{"ok": true}` to `/api/mains`. Cuts under 20 s are ignored. On Linux, (1) also reads the boot time: if the operating system did not reboot, only the server stopped (crash, manual restart) and no cut is recorded. A real power loss reboots the machine. A manual reboot still looks like a cut; delete it from the Journal tab (the source column shows `auto-gap`).
 - **Prior, with sources** (`frigowaste/prior.py`, `data/SOURCES.md`): 3.5 cuts per month (World Bank Enterprise Survey 2023) and per-cut durations derived from ANARE-CI SAIDI/SAIFI 2015 quoted by JICA (0.92 h normal, 3.08 h exceptional). Exponential shape is an assumption. There is no CIE or ANARE open dataset of individual cuts; I searched and did not find one.
 - **Learning** (`frigowaste/learn.py`): the belief about one cut's duration blends the prior and the shop's own cuts, weighted by similarity to the current context: start hour (circular, 2 h) and whether the cut follows another within 6 h. Data weight = n_eff / (n_eff + 15), so with few similar cuts the prior dominates, and the dashboard shows that weight. Rate of cuts and hourly risk are learned the same way.
 - **Plan uses it.** Remaining-time scenarios come from that belief given elapsed time; the planner then does the expected-value subset choice, tank budget over cuts expected before the next refill, and re-plans as the cut lasts.
-- **Whether hour-of-day and clustering effects really exist on the Ivorian grid is unknown.** The model only lets them matter when the shop's own log shows them.
-- Appliance values stay placeholders (see `data/SOURCES.md` for typical orders of magnitude); measure with a plug-in power meter and edit them in the Backup tab.
+- **Model check on the shop's own history** (`learn.check`): each past cut is forecast using only the cuts before it (walk-forward, no leakage) and scored with CRPS against three models: prior only, own history, own history + hour + clustering. From 30 cuts, `n0` and the hour width are tuned the same way. The context model is adopted only if it beats the plain history by more than 2%, otherwise it is dropped. The dashboard shows the three scores. Below 10 cuts nothing is tested and the sourced prior carries the forecast. Whether hour-of-day and clustering effects exist on the Ivorian grid is still unknown: this test answers it per shop, once there is data. On the synthetic example log, which has no hour effect by construction, the test drops the context (checked).
+- **Importing real data**: Journal tab, or `POST /api/import` with `start,end` rows (all-or-nothing). A utility's or a neighbour's outage log can be loaded the same way.
+- Appliance values: the Backup tab has a measure helper (meter watts x duty cycle, or two kWh readings over a period) that gives the average kW to enter. Nothing here is measured yet: `data/SOURCES.md` lists typical orders of magnitude only, and `loss_per_h` has to come from the shop's own stock value.
 - The example log `data/coupures_exemple_SYNTHETIQUE.csv` is synthetic.
 
 ```
@@ -72,7 +73,7 @@ python3 -m frigowaste data/outage.csv --html rapport.html
 python3 -m frigowaste data/outage.csv --json
 python3 -m frigowaste.manual data/notes_exemple.txt 2026-12-01 > releves.csv   # hand notes to CSV
 python3 -m frigowaste.autonomy data/calibration_exemple.csv 30 2              # minutes before 5 C after a cut
-python3 -m unittest discover -s tests -t . -v    # 105 tests
+python3 -m unittest discover -s tests -t . -v    # 115 tests
 ```
 Python 3.12, standard library only. Exit code 1 when a product is in LOSS state, 2 on input error.
 

@@ -85,6 +85,12 @@ class BaseHandler(BaseHTTPRequestHandler):
                 return self._send(200, self.app.put_config(body))
             if path == "/api/outage":
                 return self._send(200, {"id": self.app.add_outage(body)})
+            if path == "/api/outage/delete":
+                return self._send(200, self.app.delete_outage(body))
+            if path == "/api/import":
+                return self._send(200, self.app.import_csv(body))
+            if path == "/api/measure":
+                return self._send(200, self.app.measure(body))
             if path == "/api/mains":
                 if not isinstance(body.get("ok"), bool):
                     raise BadRequest("ok must be true or false")
