@@ -7,3 +7,10 @@
 - Chaque classe de coupure suit une loi exponentielle (les moyennes sont sourcees, la forme non).
 - Le poids des donnees du commerce face au prior (N0 = 15 coupures), la largeur horaire (2 h) et le seuil de grappe (6 h) sont des choix de conception, pas des mesures.
 - Puissances typiques d'appareils (frigo 75-150 W, congelateur coffre 45-85 W moyen, ventilateur 24-100 W, LED 9-10 W, routeur 5-20 W): ordres de grandeur de sources grand public (EngineeringToolbox, Wholesale Solar, Consumer NZ). A mesurer avec une prise-wattmetre.
+
+## Real outage datasets found (2026-12-13), none loaded yet
+- nLine GridWatch Accra (Ghana): 1,300+ plug sensors in homes and small shops, July 2018 to July 2023, 2-minute readings with power state, CC BY-NC 4.0, https://nline.io/public-data. Access needs a web form that returns an API key. Outages are derived from the readings, not provided as labelled events. Closest match to a Ivorian shop.
+- nLine MetaFridge (Kenya): 270 vaccine refrigerators in health facilities, 2017 to 2025, 10-second power readings, same form, Parquet files. Contains the real power-on/off history of refrigerators.
+- Eskom load-shedding history (South Africa), Hugging Face beyarkay/south-africa-loadshedding, CC BY-NC-SA 4.0: SCHEDULED cuts, not observed, July 2022 to May 2025; the card says it was written by an AI and not fully checked. Not the right kind of cut for the model (planned, not random).
+- EAGLE-I (United States): county-level customers-out every 15 min, 2014 to 2025, figshare 24237376, files of 0.6 to 1.4 GB. Counts customers per county, not individual cut durations; storm-driven. Weak fit.
+- Rejected as synthetic: mosesdata2 Nigeria CSV (see 00-recherche/donnees/ng/VERDICT.txt).
