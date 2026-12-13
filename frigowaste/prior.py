@@ -26,3 +26,49 @@ def cdf(x):
 
 def mean_hours():
     return sum(n / _TOTAL * m for n, m in CLASSES)
+
+
+class Quantiles:
+    """Distribution given by 200 equally spaced quantile midpoints (linear interpolation, flat beyond the ends)."""
+    def __init__(self, q):
+        self.q = list(q)
+
+    def cdf(self, x):
+        q = self.q
+        if x <= q[0]:
+            return 0.5 / len(q) if x == q[0] else 0.0
+        if x >= q[-1]:
+            return 1.0
+        import bisect
+        i = bisect.bisect_right(q, x) - 1
+        span = q[i + 1] - q[i]
+        frac = 0.0 if span <= 0 else (x - q[i]) / span
+        return (i + 0.5 + frac) / len(q)
+
+    def mean_hours(self):
+        return sum(self.q) / len(self.q)
+
+
+class Ivorian:
+    cdf = staticmethod(cdf)
+    mean_hours = staticmethod(mean_hours)
+
+
+class Mixed:
+    def __init__(self, a, b, w_b):
+        self.a, self.b, self.w = a, b, w_b
+
+    def cdf(self, x):
+        return (1 - self.w) * self.a.cdf(x) + self.w * self.b.cdf(x)
+
+    def mean_hours(self):
+        return (1 - self.w) * self.a.mean_hours() + self.w * self.b.mean_hours()
+
+
+from .prior_accra import QUANTILES  # noqa: E402
+
+IVOIRIEN = Ivorian()
+ACCRA = Quantiles(QUANTILES)
+# Default: 25% sourced Ivorian (ANARE 2015) + 75% measured Accra (2022). The 75% is a hedge chosen on Ghanaian held-out
+# districts (CRPS 1.594 vs 1.591 for Accra alone, p90 calibration 11.6% vs 9.1%); it cannot be validated for Cote d'Ivoire.
+DEFAULT = Mixed(IVOIRIEN, ACCRA, 0.75)

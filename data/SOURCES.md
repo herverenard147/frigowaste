@@ -14,3 +14,6 @@
 - Eskom load-shedding history (South Africa), Hugging Face beyarkay/south-africa-loadshedding, CC BY-NC-SA 4.0: SCHEDULED cuts, not observed, July 2022 to May 2025; the card says it was written by an AI and not fully checked. Not the right kind of cut for the model (planned, not random).
 - EAGLE-I (United States): county-level customers-out every 15 min, 2014 to 2025, figshare 24237376, files of 0.6 to 1.4 GB. Counts customers per county, not individual cut durations; storm-driven. Weak fit.
 - Rejected as synthetic: mosesdata2 Nigeria CSV (see 00-recherche/donnees/ng/VERDICT.txt).
+
+## Prior used by default
+25% Ivorian (ANARE/JICA 2015 durations) + 75% Accra (nLine GridWatch, 200 quantiles in `frigowaste/prior_accra.py`, attribution nLine, CC BY-NC 4.0). The 75% is a hedge chosen on held-out Accra districts; it cannot be validated for Cote d'Ivoire. See README, prior check.

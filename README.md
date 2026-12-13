@@ -65,14 +65,14 @@ python3 -m frigowaste.outages data/coupures_exemple_SYNTHETIQUE.csv   # old CLI 
 ## Test without real data: simulated worlds and a simulated sensor
 No real outage log was found (the one open Nigerian CSV looked synthetic and was rejected, see `00-recherche/donnees/ng/VERDICT.txt`). So the learning is validated on worlds where we plant the truth (`simworld.py`, `python3 -m frigowaste.validate --seeds 8 --base 50000`, results in `data/validation.json`). Each cell: fit on n cuts, forecast the next 30 out of sample, mean CRPS in hours (lower is better); eight seeds per cell.
 
-| world, n | context adopted | prior only | own history | model's choice |
+| world, n | context adopted | default prior only | own history | model's choice |
 |---|---|---|---|---|
-| no effect, 30 / 60 / 120 | 25% / 0% / 0% | 0.90 / 1.00 / 1.07 | 0.81 / 0.90 / 0.97 | 0.82 / 0.90 / 0.97 |
-| evening cuts last 6 h, 30 / 60 / 120 | 100% | 1.74 / 1.46 / 1.61 | 1.49 / 1.28 / 1.40 | 0.62 / 0.50 / 0.52 |
-| cut after a recent cut lasts 4x, 30 / 60 / 120 | 88% / 100% / 100% | 1.28 / 1.00 / 1.05 | 1.19 / 0.96 / 0.98 | 1.06 / 0.83 / 0.82 |
-| durations drawn from the prior itself, 60 | 0% | 0.756 | 0.766 | 0.764 |
+| no effect, 30 / 60 / 120 | 25% / 0% / 0% | 0.94 / 1.02 / 1.08 | 0.82 / 0.90 / 0.97 | 0.82 / 0.90 / 0.97 |
+| evening cuts last 6 h, 30 / 60 / 120 | 100% | 1.61 / 1.38 / 1.51 | 1.48 / 1.28 / 1.40 | 0.62 / 0.49 / 0.52 |
+| cut after a recent cut lasts 4x, 30 / 60 / 120 | 88% / 100% / 100% | 1.25 / 1.02 / 1.06 | 1.18 / 0.96 / 0.97 | 1.05 / 0.83 / 0.82 |
+| durations drawn from the Ivorian-only prior, 60 | 0% | 0.82 | 0.77 | 0.77 |
 
-Reading: a planted effect is found from 30 cuts and cuts the error by 2 to 3 times (hour) or 10 to 20% (clustering); with no effect the context is rarely adopted and costs under 1%. Limits: below 30 cuts the context is never tried (with 15 cuts it would have helped in the planted worlds: 0.86 vs 1.43), small samples are noisy, when the truth is the prior the model is up to 2% worse than the prior, and all effect sizes are ours, so this shows the method works, not that Ivorian cuts have these effects. A first run with a 2% margin adopted the absent effect in 12 to 38% of no-effect worlds at 30 to 120 cuts (seeds 0); the margin was raised to 5% and re-measured on fresh seeds (base 50000) as reported above.
+Reading: a planted effect is found from 30 cuts and cuts the error by 2 to 3 times (hour) or 10 to 20% (clustering); with no effect the context is rarely adopted and costs under 1%. Limits: below 30 cuts the context is never tried (with 15 cuts it would have helped in the planted worlds: 0.83 vs 1.41), small samples are noisy, and all effect sizes are ours, so this shows the method works, not that Ivorian cuts have these effects. A first run with a 2% margin adopted the absent effect in 12 to 38% of no-effect worlds at 30 to 120 cuts (seeds 0); the margin was raised to 5% and re-measured on fresh seeds (base 50000) as reported above. These numbers were re-run after the default prior changed (see the prior check below).
 
 Sensor in simulation (`firmware/`): the mains-sensing logic (debounce, real start time of the cut, 49-day counter wrap, bounded queue) is plain C++ compiled and tested on the PC (`g++ -Werror`), run against scripted signals, and its serial output is replayed into the database (`python3 -m frigowaste.replay serial.log --start ISO`); `tests/test_replay.py` checks the whole loop (rattling edge, blip ignored, cut during boot). The sensor also compiled and ran in the real Wokwi simulator (ESP32): a 28 s cut was detected and replayed into the database (`firmware/wokwi_serial_capture.log`, `tests/test_replay.py`); the Wokwi CLI scenario file was not run.
 
@@ -85,16 +85,19 @@ Data: nLine GridWatch Accra (CC BY-NC 4.0, https://nline.io/public-data, key obt
 | mean cut | 2.33 h | 1.38 h |
 | 90th percentile | 8.0 h | about 3.8 h |
 
-Out-of-sample test (`analyse_real.py`, `data/real_eval.json`): 150 random devices with at least 20 cuts (mean 39). Fit on the first two thirds of a device's cuts, forecast the last third. Mean CRPS in hours, lower is better:
+Out-of-sample test (`analyse_real.py`, `data/real_eval.json`): 150 random devices with at least 20 cuts (mean 39). Fit on the first two thirds of a device's cuts, forecast the last third. Mean CRPS in hours, lower is better. First run, prior = Ivorian only: prior only 1.677, own history 1.445, model's choice 1.419, context always on 1.399. Re-run with the current default prior: 1.587 / 1.435 / 1.409 / 1.381. The 1.587 is optimistic: that prior was fitted on these same devices (the honest figure for a prior is the leave-one-district-out test below).
 
-| model | CRPS |
-|---|---|
-| prior only | 1.677 |
-| own history | 1.445 |
-| own history + hour + clustering, as chosen by the check | 1.419 |
-| context always on | 1.399 |
+Reading: a shop's own history beats the prior by 10 to 14% on these real cuts. The context model is adopted for 5 to 7% of devices and adds about 2% over plain history (3% if always on): on this grid, hour of day and recent cuts barely help forecast duration. The hour does matter for WHEN cuts start: far fewer start between 00h and 06h (about 500 per hour) than between 10h and 21h (about 2,000), which the risk forecast uses.
 
-Reading: a shop's own history beats the Ivorian prior by 14% on these real cuts, because the prior underestimates the long tail (mean 1.4 h against 2.3 h). The context model is adopted for 5% of devices and adds about 2% over plain history (3% if always on): on this grid, hour of day and recent cuts barely help forecast duration. The hour does matter for WHEN cuts start: far fewer start between 00h and 06h (about 500 per hour) than between 10h and 21h (about 2,000), which the risk forecast uses. Limits: Ghana not Cote d'Ivoire, two months of one season, devices at the same site share outages so devices are not independent, durations are within about 2 min, cuts over 24 h are treated as unplugged devices and dropped, cuts that end in silence are dropped (this biases durations down).
+### Prior check: is an Accra-shaped prior better than the Ivorian one?
+My first claim was that replacing the Ivorian prior by an Accra one would help a new shop a lot. Tested with leave-one-district-out (`prior_check.py`, `data/prior_check.json`): the Accra prior is fitted on the other districts only, then forecasts the cuts of a district it never saw, 16 districts with 300+ cuts.
+- Accra-shaped prior wins in 15 of 16 districts, but by little: mean CRPS 1.591 against 1.675 (5.0%; per district from -0.8% to +9.1%). With the first cuts of a new device the gap is 5% at zero cuts and 1% by 10 to 19 cuts: the shop's own data erases it quickly.
+- Where it matters is the tail, which CRPS hides. The Ivorian prior's 90th percentile (3.2 h) is exceeded by 20% of held-out Accra cuts (target 10%), its 95th (4.8 h) by 16% (target 5%). The Accra prior is exceeded 9.1% above its own p90. For fuel planning this means the Ivorian prior under-estimates the chance that the tank runs dry.
+- Districts differ a lot: mean cut from 1.59 h to 3.09 h across 16 districts of one city, so one country-wide figure is a weak anchor.
+- Mixtures on held-out districts (CRPS, share above own p90): Ivorian 1.675 / 20.3%; 25% Accra 1.636 / 17.5%; 50% 1.608 / 14.4%; 75% 1.594 / 11.6%; Accra alone 1.591 / 9.1%.
+- Decision: the default prior (`prior.DEFAULT`) is 25% Ivorian (ANARE 2015) + 75% Accra (measured 2022). The 75% is a hedge picked on Ghanaian data. Whether Ivorian cuts look like Accra's is not known and could not be tested: there is no Ivorian outage measurement available. `learn.belief(..., params={"prior": prior.IVOIRIEN})` restores the old prior.
+
+Limits of the real-data work: Ghana not Cote d'Ivoire, two months of one season, devices at the same site share outages so devices are not independent, durations are within about 2 min, cuts over 24 h are treated as unplugged devices and dropped (the Accra prior's tail stops at 24 h), cuts that end in silence are dropped (this biases durations down).
 
 ## Grid losses (context for energy-efficiency work)
 Electric transmission and distribution losses, World Bank `EG.ELC.LOSS.ZS`, % of output: Côte d'Ivoire 19.9% (2005) to 13.7% (2024); in 2024 Ghana 11.5%, Nigeria 14.2%, Senegal 16.5%, Kenya 25.8% (`data/pertes_reseau.csv`). This is utility-side loss, not a shop's own; it is context, not an input of the planner.
@@ -107,7 +110,7 @@ python3 -m frigowaste data/outage.csv --html rapport.html
 python3 -m frigowaste data/outage.csv --json
 python3 -m frigowaste.manual data/notes_exemple.txt 2026-12-01 > releves.csv   # hand notes to CSV
 python3 -m frigowaste.autonomy data/calibration_exemple.csv 30 2              # minutes before 5 C after a cut
-python3 -m unittest discover -s tests -t . -v    # 131 tests
+python3 -m unittest discover -s tests -t . -v    # 134 tests
 ```
 Python 3.12, standard library only. Exit code 1 when a product is in LOSS state, 2 on input error.
 

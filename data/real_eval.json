@@ -54,12 +54,12 @@
   0.8
  ],
  "devices_tested": 150,
- "crps_prior": 1.677,
- "crps_plain": 1.445,
- "crps_model": 1.419,
- "crps_always_ctx": 1.399,
- "ctx_adopted": 0.05,
- "model_beats_prior_share": 0.63,
- "model_beats_plain_share": 0.13,
+ "crps_prior": 1.587,
+ "crps_plain": 1.435,
+ "crps_model": 1.409,
+ "crps_always_ctx": 1.381,
+ "ctx_adopted": 0.07,
+ "model_beats_prior_share": 0.58,
+ "model_beats_plain_share": 0.15,
  "mean_events": 38.7
 }

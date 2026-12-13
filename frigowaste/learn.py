@@ -52,6 +52,7 @@ def weights(outages, hour=None, gap_h=None, sigma=SIGMA_H):
 def belief(outages, hour=None, gap_h=None, params=None):
     """Returns (cdf function, info dict). params: {"n0", "sigma", "ctx"} (ctx False = ignore hour and gap)."""
     pr = {**DEFAULT, **(params or {})}
+    pri = pr.get("prior", prior.DEFAULT)   # any object with cdf(x); default = prior.DEFAULT (see prior.py)
     if not pr["ctx"]:
         hour = gap_h = None
     pairs = sorted(zip([o.hours for o in outages], weights(outages, hour, gap_h, pr["sigma"]) if outages else []))
@@ -65,7 +66,7 @@ def belief(outages, hour=None, gap_h=None, params=None):
 
     def cdf(x):
         emp = cum[bisect.bisect_right(ds, x)] / tw if tw > 0 else 0.0
-        return (1 - wd) * prior.cdf(x) + wd * emp
+        return (1 - wd) * pri.cdf(x) + wd * emp
 
     return cdf, {"n": len(ds), "n_eff": round(n_eff, 1), "weight_data": round(wd, 2)}
 

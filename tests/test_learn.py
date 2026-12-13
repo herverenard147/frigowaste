@@ -25,11 +25,34 @@ class PriorTest(unittest.TestCase):
         self.assertAlmostEqual(prior.mean_hours(), (33 * 0.9197 + 9 * 3.0833) / 42, places=2)
 
 
+class QuantilePriorTest(unittest.TestCase):
+    def test_accra_prior_is_a_proper_cdf_with_the_measured_shape(self):
+        a = prior.ACCRA
+        self.assertEqual(a.cdf(0.0), 0.0)
+        self.assertEqual(a.cdf(100.0), 1.0)
+        xs = [i / 10 for i in range(0, 300)]
+        self.assertTrue(all(a.cdf(x) <= a.cdf(y) for x, y in zip(xs, xs[1:])))
+        self.assertAlmostEqual(a.cdf(0.733), 0.5, delta=0.02)      # measured median 0.73 h
+        self.assertGreater(1 - a.cdf(3.2), 0.18)                   # Ivorian p90 is exceeded by about 21% of Accra cuts
+
+    def test_default_is_a_weighted_mixture(self):
+        d = prior.DEFAULT
+        for x in (0.5, 2.0, 8.0):
+            self.assertAlmostEqual(d.cdf(x), 0.25 * prior.cdf(x) + 0.75 * prior.ACCRA.cdf(x))
+        self.assertAlmostEqual(d.mean_hours(), 0.25 * prior.mean_hours() + 0.75 * prior.ACCRA.mean_hours())
+
+    def test_explicit_prior_overrides_the_default(self):
+        c1, _ = learn.belief([], params={"prior": prior.IVOIRIEN})
+        c2, _ = learn.belief([])
+        self.assertAlmostEqual(c1(5.0), prior.cdf(5.0))
+        self.assertAlmostEqual(c2(5.0), prior.DEFAULT.cdf(5.0))
+
+
 class BeliefTest(unittest.TestCase):
     def test_no_data_returns_the_prior(self):
         sc, info = learn.scenarios([], k=10)
         self.assertEqual(info["weight_data"], 0.0)
-        self.assertAlmostEqual(sum(sc) / len(sc), prior.mean_hours(), delta=0.3)
+        self.assertAlmostEqual(sum(sc) / len(sc), prior.DEFAULT.mean_hours(), delta=0.6)
 
     def test_data_takes_over_as_it_grows(self):
         few = cuts([(8, 5.0, d) for d in range(3)])
@@ -38,7 +61,7 @@ class BeliefTest(unittest.TestCase):
         _, b = learn.belief(many)
         self.assertLess(a["weight_data"], b["weight_data"])
         sc, _ = learn.scenarios(many)
-        self.assertGreater(sum(sc) / len(sc), 3.5)          # moved toward 5 h, far from the 1.3 h prior
+        self.assertGreater(sum(sc) / len(sc), 3.5)          # moved toward 5 h, far from the prior's mean
 
     def test_hour_of_day_matters_when_the_log_shows_it(self):
         spec = [(2, 0.5, d) for d in range(0, 40, 2)] + [(18, 5.0, d) for d in range(1, 40, 2)]

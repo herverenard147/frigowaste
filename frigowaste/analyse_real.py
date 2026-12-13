@@ -79,7 +79,7 @@ if __name__ == "__main__":
     allc = [o.hours for v in devs.values() for o in v]
     cnt, med = hour_stats(devs)
     print(f"{len(ev)} raw events, {sum(len(v) for v in devs.values())} clean cuts on {len(devs)} devices; "
-          f"median {st.median(allc):.2f} h, mean {st.mean(allc):.2f} h, p90 {sorted(allc)[int(len(allc) * .9)]:.2f} h (prior mean {prior.mean_hours():.2f} h)")
+          f"median {st.median(allc):.2f} h, mean {st.mean(allc):.2f} h, p90 {sorted(allc)[int(len(allc) * .9)]:.2f} h (default prior mean {prior.DEFAULT.mean_hours():.2f} h, Ivorian-only {prior.mean_hours():.2f} h)")
     print("cuts by start hour:", cnt)
     print("median hours by start hour:", med)
     rows = evaluate(devs, a.min_events, a.max_devices)

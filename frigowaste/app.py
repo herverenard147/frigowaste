@@ -74,7 +74,7 @@ class App:
             "mains": {"ok": op is None, "since": None if op is None else op[1], "elapsed_h": round(elapsed, 2)},
             "stats": s,
             "learning": {**info, "cuts_per_30_days": round(learn.cuts_per_day(outs, window) * 30, 1),
-                         "window_days": round(window, 1), "prior": "3.5 cuts/month (World Bank ES 2023) + ANARE/JICA 2015 durations"},
+                         "window_days": round(window, 1), "prior": "3.5 cuts/month (World Bank ES 2023); durations 25% ANARE/JICA 2015 + 75% measured in Accra 2022 (nLine GridWatch)"},
             "remaining_h": {"median": round(sc_sorted[len(sc) // 2], 2), "p90": round(sc_sorted[int(len(sc) * 0.9)], 2)},
             "hour_profile": [round(x, 3) for x in prof],
             "risk_next": risk,
