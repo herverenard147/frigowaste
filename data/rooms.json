@@ -1,0 +1,5 @@
+{
+  "_note": "Other cold rooms that can take stock. free_kg is the free capacity.",
+  "chambre_B": {"free_kg": 35},
+  "congelateur_voisin": {"free_kg": 15}
+}
