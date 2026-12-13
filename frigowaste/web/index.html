@@ -1,0 +1,58 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrigoWaste</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><h1>FrigoWaste</h1>
+<nav role="tablist" id="tabs">
+<button role="tab" data-t="dash" aria-selected="true">Tableau de bord</button>
+<button role="tab" data-t="plan" aria-selected="false">Plan de secours</button>
+<button role="tab" data-t="cold" aria-selected="false">Chambre froide</button>
+<button role="tab" data-t="log" aria-selected="false">Journal</button>
+<button role="tab" data-t="sensor" aria-selected="false">Capteur</button></nav></header>
+<main>
+<section id="dash" class="on">
+ <div id="banner" class="status ok">Chargement...</div>
+ <div class="grid" style="margin-top:1rem" id="kpis"></div>
+ <div class="card"><h2>Risque d'une nouvelle coupure</h2><div class="grid" id="risk"></div>
+  <p class="mute">Calcule a partir du rythme appris (prior 3,5 coupures par mois, puis vos propres coupures) et de l'heure de la journee.</p></div>
+ <div class="card"><h2>Heures de debut des coupures</h2><div id="hours"></div></div>
+ <div class="card"><h2>Dernieres coupures</h2><div id="recent"></div></div>
+ <div class="card"><h2>Ce que le systeme sait</h2><p id="learn" class="mute"></p></div>
+</section>
+<section id="plan">
+ <div class="card"><h2>Appareils</h2>
+  <p class="mute">Valeurs d'exemple a remplacer par vos mesures (puissance moyenne en kW, perte en FCFA par heure une fois eteint, heures que l'appareil peut rester eteint sans perte).</p>
+  <table id="loads"><thead><tr><th>Nom</th><th>kW</th><th>Perte FCFA/h</th><th>Grace (h)</th><th></th></tr></thead><tbody></tbody></table>
+  <p><button class="act sec" id="addload">+ appareil</button></p></div>
+ <div class="card"><h2>Source de secours</h2><div class="row">
+  <div><label>Groupe (kW)</label><input id="gen_kw" type="number" step="0.1" min="0.1"></div>
+  <div><label>Carburant dans le reservoir (L)</label><input id="fuel_l" type="number" step="0.5" min="0.5"></div>
+  <div><label>Prix du litre (FCFA, facultatif)</label><input id="fuel_price" type="number" min="0"></div>
+  <div><label>Jours avant le prochain plein (facultatif)</label><input id="refill_days" type="number" min="0" step="0.5"></div>
+  <div><label>Coupure deja ecoulee (h, vide = automatique)</label><input id="elapsed" type="number" min="0" step="0.25"></div>
+  <button class="act" id="calc">Calculer le plan</button> <button class="act sec" id="save">Enregistrer</button></div>
+  <p class="err" id="planerr"></p></div>
+ <div class="card" id="planout" hidden></div>
+</section>
+<section id="cold">
+ <div class="card"><h2>Releves de temperature</h2>
+  <div class="row"><div><label>Format</label><select id="kind"><option value="csv">CSV (timestamp,temp_c)</option><option value="notes">Notes (12h30 6,5)</option></select></div>
+  <div><label>Date des notes</label><input id="cdate" type="date"></div></div>
+  <textarea id="ctext" placeholder="timestamp,temp_c&#10;2026-12-01T08:00,3&#10;2026-12-01T12:00,6.5"></textarea>
+  <p><button class="act" id="analyse">Analyser</button> <button class="act sec" id="example">Exemple</button></p><p class="err" id="colderr"></p></div>
+ <div class="card" id="coldout" hidden></div>
+</section>
+<section id="log">
+ <div class="card"><h2>Ajouter une coupure</h2><div class="row">
+  <div><label>Debut</label><input id="ostart" type="datetime-local"></div>
+  <div><label>Fin</label><input id="oend" type="datetime-local"></div>
+  <button class="act" id="oadd">Ajouter</button> <a href="/api/outages.csv" download="coupures.csv">Exporter CSV</a></div>
+  <p class="err" id="logerr"></p></div>
+ <div class="card"><h2>Journal</h2><div id="logtable"></div></div>
+</section>
+<section id="sensor">
+ <div class="card"><h2>Detection automatique</h2>
+  <p><b>1. Auto-surveillance.</b> Le serveur ecrit un battement chaque minute. Si la machine perd le courant puis redemarre, l'ecart est enregistre comme coupure (source <span class="tag">auto-gap</span>). Fonctionne si le serveur tourne sur une machine sans batterie (Raspberry Pi, PC fixe).</p>
+  <p><b>2. Telephone branche.</b> Ouvrez <a href="/phone.html">/phone.html</a> sur un telephone Android (Chrome) laisse en charge: il signale quand le secteur disparait et revient (source <span class="tag">mains</span>).</p>
+  <p><b>3. Autre capteur.</b> Tout appareil peut envoyer: <code>curl -X POST -H "Content-Type: application/json" -d '{"ok":false}' http://ADRESSE:8765/api/mains</code></p>
+  <p class="mute">Limite: un plantage ou un redemarrage force ressemble a une coupure pour l'auto-surveillance; la source est conservee pour verifier.</p></div>
+</section>
+</main><script src="/app.js"></script></body></html>

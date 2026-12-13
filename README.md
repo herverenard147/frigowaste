@@ -41,18 +41,25 @@ python3 -m frigowaste.backup data/charges.json --gen-kw 3 --fuel-l 6 --hours 2,6
 - Example result with the placeholder loads, 3 kW generator, 6 L tank: a 2-hour cut keeps the cold room, till, lights and fans on for 2.8 L; a 6-hour cut cannot keep the cold room on (it would need 6.8 L), so the plan powers only the till and phone.
 - Not modelled: compressor start-up surge (capacity uses average kW), generator ramp-up time, battery depth-of-discharge, and any real measurement. The loads in `data/charges.json` are placeholders.
 
-## When the end of the cut is unknown
-Cuts have no announced end. `frigowaste.outages` reads the shop's own outage log (`start,end`) and gives the number of cuts per 30 days, mean, median and 90th percentile duration, the most frequent start hours, and the mean time left given how long the cut has already lasted.
+## Web interface (new)
 ```
-python3 -m frigowaste.outages data/coupures_exemple_SYNTHETIQUE.csv
-python3 -m frigowaste.backup data/charges.json --gen-kw 3 --fuel-l 12 --log data/coupures_exemple_SYNTHETIQUE.csv --fuel-price 800 --elapsed 3 --refill-days 4
+python3 -m frigowaste.serve            # http://127.0.0.1:8765/ , data in frigowaste.db
+python3 -m frigowaste.serve --host 0.0.0.0 --token SECRET   # reachable from a phone; token required
 ```
-- With `--log`, the planner no longer assumes a duration. It takes the past durations as equally likely scenarios (conditional on `--elapsed`), lets the tank run dry in the long ones, and picks the subset of loads with the best expected net benefit. It reports the chance the tank empties, and a priority order by value per litre.
-- `--refill-days` spreads the tank over the cuts expected before the next refill (cuts per day from the log), so the whole tank is not spent on the first cut.
-- Re-run with a larger `--elapsed` as the cut goes on: the plan is recomputed from what is left.
-- A battery is handled by the same engine as an energy source (`Supply(gen_kw=battery_kw, fuel_l=battery_kwh, idle_l_h=0, slope_l_kwh=1)`).
-- The example log is **synthetic** (seeded random, 48 cuts, lognormal durations), not a measurement. Its numbers show how the tool behaves, not how the grid behaves. Fewer than 20 cuts in a log triggers a warning. No outage-duration dataset was found for Côte d'Ivoire, so the tool ships no default distribution: the shop must log its own cuts.
-- Not modelled: the time of day of the cut (the hour profile is reported but not used in the plan), and correlation between consecutive cuts.
+Tabs: dashboard (live cut status, expected remaining time, risk of a new cut in 1/3/6/12 h, start-hour chart), backup plan (editable loads and generator, instant recompute), cold room (paste CSV or hand notes, chart, plan), journal, sensor. No dependency beyond Python 3 stdlib.
+
+## It learns on its own
+- **Detection with no typing.** (1) Self-watch: the server writes a heartbeat every minute; if it restarts after a silence over 3 min without a clean shutdown, the gap is recorded as a cut (source `auto-gap`). Works on a machine with no battery (Raspberry Pi, desktop). (2) A phone left charging opens `/phone.html` and reports mains lost / back using the Battery API (Android Chrome); events carry their real timestamp and are queued if the server is itself down. (3) Any sensor can POST `{"ok": false}` / `{"ok": true}` to `/api/mains`. Cuts under 20 s are ignored. A crash looks like a cut to (1); the source column lets you audit.
+- **Prior, with sources** (`frigowaste/prior.py`, `data/SOURCES.md`): 3.5 cuts per month (World Bank Enterprise Survey 2023) and per-cut durations derived from ANARE-CI SAIDI/SAIFI 2015 quoted by JICA (0.92 h normal, 3.08 h exceptional). Exponential shape is an assumption. There is no CIE or ANARE open dataset of individual cuts; I searched and did not find one.
+- **Learning** (`frigowaste/learn.py`): the belief about one cut's duration blends the prior and the shop's own cuts, weighted by similarity to the current context: start hour (circular, 2 h) and whether the cut follows another within 6 h. Data weight = n_eff / (n_eff + 15), so with few similar cuts the prior dominates, and the dashboard shows that weight. Rate of cuts and hourly risk are learned the same way.
+- **Plan uses it.** Remaining-time scenarios come from that belief given elapsed time; the planner then does the expected-value subset choice, tank budget over cuts expected before the next refill, and re-plans as the cut lasts.
+- **Whether hour-of-day and clustering effects really exist on the Ivorian grid is unknown.** The model only lets them matter when the shop's own log shows them.
+- Appliance values stay placeholders (see `data/SOURCES.md` for typical orders of magnitude); measure with a plug-in power meter and edit them in the Backup tab.
+- The example log `data/coupures_exemple_SYNTHETIQUE.csv` is synthetic.
+
+```
+python3 -m frigowaste.outages data/coupures_exemple_SYNTHETIQUE.csv   # old CLI still works
+```
 
 ## Grid losses (context for energy-efficiency work)
 Electric transmission and distribution losses, World Bank `EG.ELC.LOSS.ZS`, % of output: Côte d'Ivoire 19.9% (2005) to 13.7% (2024); in 2024 Ghana 11.5%, Nigeria 14.2%, Senegal 16.5%, Kenya 25.8% (`data/pertes_reseau.csv`). This is utility-side loss, not a shop's own; it is context, not an input of the planner.
@@ -65,7 +72,7 @@ python3 -m frigowaste data/outage.csv --html rapport.html
 python3 -m frigowaste data/outage.csv --json
 python3 -m frigowaste.manual data/notes_exemple.txt 2026-12-01 > releves.csv   # hand notes to CSV
 python3 -m frigowaste.autonomy data/calibration_exemple.csv 30 2              # minutes before 5 C after a cut
-python3 -m unittest discover -s tests -t . -v    # 66 tests
+python3 -m unittest discover -s tests -t . -v    # 105 tests
 ```
 Python 3.12, standard library only. Exit code 1 when a product is in LOSS state, 2 on input error.
 

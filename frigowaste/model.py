@@ -65,19 +65,23 @@ def load_products(path):
     return products
 
 
-def read_readings(path):
-    """CSV with columns timestamp (ISO 8601), temp_c. Sorted by time, bad rows rejected."""
+def parse_readings(lines, label="input"):
+    """CSV lines with columns timestamp (ISO 8601), temp_c. Sorted by time, bad rows rejected."""
     rows = []
-    with open(path, newline="", encoding="utf-8") as f:
-        for n, r in enumerate(csv.DictReader(f), start=2):
-            try:
-                rows.append((datetime.fromisoformat(r["timestamp"]), float(r["temp_c"])))
-            except (KeyError, TypeError, ValueError) as e:
-                raise ValueError(f"{path} line {n}: invalid row ({e})") from e
+    for n, r in enumerate(csv.DictReader(lines), start=2):
+        try:
+            rows.append((datetime.fromisoformat(r["timestamp"]), float(r["temp_c"])))
+        except (KeyError, TypeError, ValueError) as e:
+            raise ValueError(f"{label} line {n}: invalid row ({e})") from e
     if len(rows) < 2:
-        raise ValueError(f"{path}: at least 2 readings are needed")
+        raise ValueError(f"{label}: at least 2 readings are needed")
     rows.sort()
     return rows
+
+
+def read_readings(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        return parse_readings(f, path)
 
 
 def gaps(readings):
