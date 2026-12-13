@@ -1,10 +1,10 @@
-"""Deterministic sample data: a cold room that loses power for 3 hours."""
+"""Deterministic sample data: a cold room that loses power for 5 hours."""
 import csv
 import sys
 from datetime import datetime, timedelta
 
 
-def generate(path, outage_start_h=10, outage_hours=3, step_min=10):
+def generate(path, outage_start_h=10, outage_hours=4, step_min=10):
     t = datetime(2026, 12, 1, 0, 0)
     temp = 1.5
     with open(path, "w", newline="", encoding="utf-8") as f:

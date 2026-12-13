@@ -78,7 +78,8 @@ class AssessTest(unittest.TestCase):
             rep = assess(read_readings(p), load_products("data/products.json"))
         names = [s.product for s in rep.statuses]
         states = {s.product: s.state for s in rep.statuses}
-        self.assertEqual(states["poisson"], "LOSS")
+        self.assertEqual(states["plats_cuisines"], "LOSS")      # 2-hour rule
+        self.assertEqual(states["viande"], "WARN")
         self.assertEqual(names[0], "poisson")
         self.assertEqual(states["legumes"], "OK")
         self.assertEqual(names[-1], "legumes")
