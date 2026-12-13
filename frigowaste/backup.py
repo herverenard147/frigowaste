@@ -129,6 +129,91 @@ def plan(loads, supply, hours):
                 round(base_loss - saved), None if cost is None else round(cost), round(net), note)
 
 
+@dataclass
+class ExpectedPlan:
+    powered: list
+    off: list
+    expected_loss_without: float
+    expected_loss_with: float
+    expected_fuel: float
+    prob_tank_empty: float
+    expected_net_benefit: float
+    ranking: list
+
+
+def _segments(subset, supply, horizon):
+    starts = sorted({min(ld.grace_h, horizon) for ld in subset} | {0.0})
+    pts = starts + [horizon]
+    segs = []
+    for a, b in zip(pts, pts[1:]):
+        p = sum(ld.kw for ld in subset if ld.grace_h <= a)
+        if b > a:
+            segs.append((a, b, (supply.idle_l_h + supply.slope_l_kwh * p) if p > 0 else 0.0))
+    return segs
+
+
+def _fuel_until(segs, t):
+    used = 0.0
+    for a, b, rate in segs:
+        if t <= a:
+            break
+        used += rate * (min(b, t) - a)
+    return used
+
+
+def _time_empty(segs, tank):
+    used = 0.0
+    for a, b, rate in segs:
+        cost = rate * (b - a)
+        if rate > 0 and used + cost >= tank:
+            return a + (tank - used) / rate
+        used += cost
+    return float("inf")
+
+
+def plan_expected(loads, supply, durations):
+    """Best subset when the end of the cut is unknown: durations is a list of equally likely
+    remaining durations (see outages.scenarios). The tank may run dry in the long scenarios:
+    loads then lose power and their loss resumes. supply.fuel_l is the fuel allowed for THIS cut.
+    For a battery, use Supply(gen_kw=battery_kw, fuel_l=battery_kwh, idle_l_h=0, slope_l_kwh=1)."""
+    if len(loads) > MAX_LOADS:
+        raise ValueError(f"at most {MAX_LOADS} loads")
+    if not durations or min(durations) <= 0:
+        raise ValueError("durations must be a non-empty list of positive hours")
+    horizon = max(durations)
+    n = len(durations)
+    base = sum(_loss(ld, d) for ld in loads for d in durations) / n
+    best = None
+    for r in range(len(loads) + 1):
+        for sub in itertools.combinations(loads, r):
+            if sum(ld.kw for ld in sub) > supply.gen_kw + 1e-9:
+                continue
+            segs = _segments(sub, supply, horizon)
+            t_empty = _time_empty(segs, supply.fuel_l)
+            loss = fuel = dry = 0.0
+            for d in durations:
+                t_on = min(d, t_empty)
+                fuel += _fuel_until(segs, t_on)
+                dry += 1 if t_empty < d else 0
+                for ld in loads:
+                    off = max(0.0, d - ld.grace_h)
+                    if ld in sub:
+                        off -= max(0.0, t_on - ld.grace_h)
+                    loss += ld.loss_per_h * off
+            loss, fuel, dry = loss / n, fuel / n, dry / n
+            cost = 0.0 if supply.fuel_price_fcfa_l is None else fuel * supply.fuel_price_fcfa_l
+            net = base - loss - cost
+            key = (round(net, 6), -fuel, -len(sub))
+            if best is None or key > best[0]:
+                best = (key, sub, loss, fuel, dry, net)
+    _, sub, loss, fuel, dry, net = best
+    names = [ld.name for ld in sub]
+    ranking = sorted(loads, key=lambda ld: -ld.loss_per_h / (supply.slope_l_kwh * ld.kw or 1e-9))
+    return ExpectedPlan(names, [ld.name for ld in loads if ld.name not in names], round(base),
+                        round(loss), round(fuel, 2), round(dry, 2), round(net),
+                        [ld.name for ld in ranking])
+
+
 def main(argv):
     import argparse
     ap = argparse.ArgumentParser(prog="frigowaste.backup")
@@ -139,7 +224,13 @@ def main(argv):
     ap.add_argument("--battery-kw", type=float, default=0.0)
     ap.add_argument("--battery-kwh", type=float, default=0.0)
     ap.add_argument("--fuel-price", type=float, default=None, help="FCFA per litre")
+    ap.add_argument("--log", help="outage log CSV (start,end): plan for an unknown end time")
+    ap.add_argument("--elapsed", type=float, default=0.0, help="hours the current cut has already lasted")
+    ap.add_argument("--refill-days", type=float, default=None,
+                    help="days until the next refill: spreads the tank over the expected cuts")
     a = ap.parse_args(argv[1:])
+    if a.log:
+        return _main_expected(a)
     try:
         loads = load_loads(a.loads)
         sup = Supply(a.gen_kw, a.fuel_l, a.battery_kw, a.battery_kwh, fuel_price_fcfa_l=a.fuel_price)
@@ -151,6 +242,39 @@ def main(argv):
     for p in plans:
         print(f"{p.hours:>6.1f} h {p.loss_without_backup:>11} {p.loss_with_plan:>11} {p.fuel_l:>7}  "
               f"{', '.join(p.powered) or '(rien)'}" + (f"  [{p.note}]" if p.note else ""))
+    return 0
+
+
+def _main_expected(a):
+    from . import outages
+    try:
+        loads = load_loads(a.loads)
+        log = outages.read_log(a.log)
+        s = outages.summary(log)
+        durations = [o.hours for o in log]
+        sc = outages.scenarios(durations, a.elapsed)
+        if not sc:
+            print(f"error: no past cut lasted more than {a.elapsed} h; the history says nothing about this one",
+                  file=sys.stderr)
+            return 2
+        fuel = a.fuel_l
+        if a.refill_days is not None:
+            fuel = outages.fuel_budget(a.fuel_l, s["cuts_per_30_days"] / 30, a.refill_days)
+        loads = [Load(ld.name, ld.kw, ld.loss_per_h, max(0.0, ld.grace_h - a.elapsed)) for ld in loads]
+        sup = Supply(a.gen_kw, fuel, fuel_price_fcfa_l=a.fuel_price)
+        ep = plan_expected(loads, sup, sc)
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(f"Historique : {s['n']} coupures, {s['cuts_per_30_days']} par 30 jours, mediane {s['median_h']} h"
+          + ("" if s["reliable"] else "  [ATTENTION: moins de 20 coupures]"))
+    print(f"Coupure deja en cours depuis {a.elapsed} h ; {len(sc)} scenarios de duree restante")
+    print(f"Carburant alloue a CETTE coupure : {fuel:.1f} L" + (f" (reservoir {a.fuel_l} L etale sur {a.refill_days} jours)" if a.refill_days is not None else ""))
+    print(f"Alimenter : {', '.join(ep.powered) or '(rien)'}")
+    print(f"Laisser eteint : {', '.join(ep.off) or '(rien)'}")
+    print(f"Perte attendue : {ep.expected_loss_without} -> {ep.expected_loss_with} FCFA ; carburant attendu {ep.expected_fuel} L ; "
+          f"risque de reservoir vide : {ep.prob_tank_empty:.0%}")
+    print("Priorite (valeur par litre, du dernier a couper au premier a couper) : " + " > ".join(ep.ranking))
     return 0
 
 
