@@ -1,0 +1,120 @@
+{
+ "margin": 0.05,
+ "seed_base": 50000,
+ "seeds": 8,
+ "hold": 30,
+ "table": {
+  "plain/15": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 0.826,
+   "crps_plain": 0.745,
+   "crps_model": 0.745,
+   "crps_always_ctx": 0.754
+  },
+  "plain/30": {
+   "ctx_adopted": 0.25,
+   "crps_prior": 0.904,
+   "crps_plain": 0.814,
+   "crps_model": 0.819,
+   "crps_always_ctx": 0.822
+  },
+  "plain/60": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 1.002,
+   "crps_plain": 0.901,
+   "crps_model": 0.904,
+   "crps_always_ctx": 0.905
+  },
+  "plain/120": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 1.066,
+   "crps_plain": 0.967,
+   "crps_model": 0.968,
+   "crps_always_ctx": 0.964
+  },
+  "hour/15": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 1.635,
+   "crps_plain": 1.427,
+   "crps_model": 1.427,
+   "crps_always_ctx": 0.863
+  },
+  "hour/30": {
+   "ctx_adopted": 1.0,
+   "crps_prior": 1.737,
+   "crps_plain": 1.491,
+   "crps_model": 0.621,
+   "crps_always_ctx": 0.8
+  },
+  "hour/60": {
+   "ctx_adopted": 1.0,
+   "crps_prior": 1.455,
+   "crps_plain": 1.282,
+   "crps_model": 0.495,
+   "crps_always_ctx": 0.594
+  },
+  "hour/120": {
+   "ctx_adopted": 1.0,
+   "crps_prior": 1.614,
+   "crps_plain": 1.398,
+   "crps_model": 0.522,
+   "crps_always_ctx": 0.584
+  },
+  "cluster/15": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 1.328,
+   "crps_plain": 1.221,
+   "crps_model": 1.221,
+   "crps_always_ctx": 1.124
+  },
+  "cluster/30": {
+   "ctx_adopted": 0.88,
+   "crps_prior": 1.275,
+   "crps_plain": 1.188,
+   "crps_model": 1.064,
+   "crps_always_ctx": 1.075
+  },
+  "cluster/60": {
+   "ctx_adopted": 1.0,
+   "crps_prior": 0.996,
+   "crps_plain": 0.959,
+   "crps_model": 0.832,
+   "crps_always_ctx": 0.842
+  },
+  "cluster/120": {
+   "ctx_adopted": 1.0,
+   "crps_prior": 1.048,
+   "crps_plain": 0.975,
+   "crps_model": 0.817,
+   "crps_always_ctx": 0.828
+  },
+  "prior_like/15": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 0.644,
+   "crps_plain": 0.651,
+   "crps_model": 0.651,
+   "crps_always_ctx": 0.655
+  },
+  "prior_like/30": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 0.794,
+   "crps_plain": 0.811,
+   "crps_model": 0.811,
+   "crps_always_ctx": 0.818
+  },
+  "prior_like/60": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 0.756,
+   "crps_plain": 0.766,
+   "crps_model": 0.764,
+   "crps_always_ctx": 0.771
+  },
+  "prior_like/120": {
+   "ctx_adopted": 0.0,
+   "crps_prior": 0.851,
+   "crps_plain": 0.858,
+   "crps_model": 0.857,
+   "crps_always_ctx": 0.863
+  }
+ }
+}

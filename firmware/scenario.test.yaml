@@ -1,0 +1,11 @@
+# Wokwi CLI scenario (draft, never run). Cut mains for 10 s of simulated time, restore, expect two events.
+name: mains cut is reported once and restored once
+version: 1
+steps:
+  - wait-serial: "EV,"
+  - delay: 2000ms
+  - set-control: { part-id: mains, control: value, value: 0 }
+  - wait-serial: "EV,"
+  - delay: 10s
+  - set-control: { part-id: mains, control: value, value: 1 }
+  - wait-serial: "EV,"

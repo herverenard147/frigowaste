@@ -53,7 +53,7 @@ Tabs: dashboard (live cut status, expected remaining time, risk of a new cut in 
 - **Prior, with sources** (`frigowaste/prior.py`, `data/SOURCES.md`): 3.5 cuts per month (World Bank Enterprise Survey 2023) and per-cut durations derived from ANARE-CI SAIDI/SAIFI 2015 quoted by JICA (0.92 h normal, 3.08 h exceptional). Exponential shape is an assumption. There is no CIE or ANARE open dataset of individual cuts; I searched and did not find one.
 - **Learning** (`frigowaste/learn.py`): the belief about one cut's duration blends the prior and the shop's own cuts, weighted by similarity to the current context: start hour (circular, 2 h) and whether the cut follows another within 6 h. Data weight = n_eff / (n_eff + 15), so with few similar cuts the prior dominates, and the dashboard shows that weight. Rate of cuts and hourly risk are learned the same way.
 - **Plan uses it.** Remaining-time scenarios come from that belief given elapsed time; the planner then does the expected-value subset choice, tank budget over cuts expected before the next refill, and re-plans as the cut lasts.
-- **Model check on the shop's own history** (`learn.check`): each past cut is forecast using only the cuts before it (walk-forward, no leakage) and scored with CRPS against three models: prior only, own history, own history + hour + clustering. From 30 cuts, `n0` and the hour width are tuned the same way. The context model is adopted only if it beats the plain history by more than 2%, otherwise it is dropped. The dashboard shows the three scores. Below 10 cuts nothing is tested and the sourced prior carries the forecast. Whether hour-of-day and clustering effects exist on the Ivorian grid is still unknown: this test answers it per shop, once there is data. On the synthetic example log, which has no hour effect by construction, the test drops the context (checked).
+- **Model check on the shop's own history** (`learn.check`): each past cut is forecast using only the cuts before it (walk-forward, no leakage) and scored with CRPS against three models: prior only, own history, own history + hour + clustering. From 30 cuts, `n0` and the hour width are tuned the same way. The context model is adopted only if it beats the plain history by more than 5%, otherwise it is dropped. The dashboard shows the three scores. Below 10 cuts nothing is tested and the sourced prior carries the forecast. Whether hour-of-day and clustering effects exist on the Ivorian grid is still unknown: this test answers it per shop, once there is data. On the synthetic example log, which has no hour effect by construction, the test drops the context (checked).
 - **Importing real data**: Journal tab, or `POST /api/import` with `start,end` rows (all-or-nothing). A utility's or a neighbour's outage log can be loaded the same way.
 - Appliance values: the Backup tab has a measure helper (meter watts x duty cycle, or two kWh readings over a period) that gives the average kW to enter. Nothing here is measured yet: `data/SOURCES.md` lists typical orders of magnitude only, and `loss_per_h` has to come from the shop's own stock value.
 - The example log `data/coupures_exemple_SYNTHETIQUE.csv` is synthetic.
@@ -61,6 +61,20 @@ Tabs: dashboard (live cut status, expected remaining time, risk of a new cut in 
 ```
 python3 -m frigowaste.outages data/coupures_exemple_SYNTHETIQUE.csv   # old CLI still works
 ```
+
+## Test without real data: simulated worlds and a simulated sensor
+No real outage log was found (the one open Nigerian CSV looked synthetic and was rejected, see `00-recherche/donnees/ng/VERDICT.txt`). So the learning is validated on worlds where we plant the truth (`simworld.py`, `python3 -m frigowaste.validate --seeds 8 --base 50000`, results in `data/validation.json`). Each cell: fit on n cuts, forecast the next 30 out of sample, mean CRPS in hours (lower is better); eight seeds per cell.
+
+| world, n | context adopted | prior only | own history | model's choice |
+|---|---|---|---|---|
+| no effect, 30 / 60 / 120 | 25% / 0% / 0% | 0.90 / 1.00 / 1.07 | 0.81 / 0.90 / 0.97 | 0.82 / 0.90 / 0.97 |
+| evening cuts last 6 h, 30 / 60 / 120 | 100% | 1.74 / 1.46 / 1.61 | 1.49 / 1.28 / 1.40 | 0.62 / 0.50 / 0.52 |
+| cut after a recent cut lasts 4x, 30 / 60 / 120 | 88% / 100% / 100% | 1.28 / 1.00 / 1.05 | 1.19 / 0.96 / 0.98 | 1.06 / 0.83 / 0.82 |
+| durations drawn from the prior itself, 60 | 0% | 0.756 | 0.766 | 0.764 |
+
+Reading: a planted effect is found from 30 cuts and cuts the error by 2 to 3 times (hour) or 10 to 20% (clustering); with no effect the context is rarely adopted and costs under 1%. Limits: below 30 cuts the context is never tried (with 15 cuts it would have helped in the planted worlds: 0.86 vs 1.43), small samples are noisy, when the truth is the prior the model is up to 2% worse than the prior, and all effect sizes are ours, so this shows the method works, not that Ivorian cuts have these effects. A first run with a 2% margin adopted the absent effect in 12 to 38% of no-effect worlds at 30 to 120 cuts (seeds 0); the margin was raised to 5% and re-measured on fresh seeds (base 50000) as reported above.
+
+Sensor in simulation (`firmware/`): the mains-sensing logic (debounce, real start time of the cut, 49-day counter wrap, bounded queue) is plain C++ compiled and tested on the PC (`g++ -Werror`), run against scripted signals, and its serial output is replayed into the database (`python3 -m frigowaste.replay serial.log --start ISO`); `tests/test_replay.py` checks the whole loop (rattling edge, blip ignored, cut during boot). The Wokwi project (`sketch.ino`, `diagram.json`, scenario) was written without access to Wokwi and has never been compiled or run.
 
 ## Grid losses (context for energy-efficiency work)
 Electric transmission and distribution losses, World Bank `EG.ELC.LOSS.ZS`, % of output: Côte d'Ivoire 19.9% (2005) to 13.7% (2024); in 2024 Ghana 11.5%, Nigeria 14.2%, Senegal 16.5%, Kenya 25.8% (`data/pertes_reseau.csv`). This is utility-side loss, not a shop's own; it is context, not an input of the planner.
@@ -73,7 +87,7 @@ python3 -m frigowaste data/outage.csv --html rapport.html
 python3 -m frigowaste data/outage.csv --json
 python3 -m frigowaste.manual data/notes_exemple.txt 2026-12-01 > releves.csv   # hand notes to CSV
 python3 -m frigowaste.autonomy data/calibration_exemple.csv 30 2              # minutes before 5 C after a cut
-python3 -m unittest discover -s tests -t . -v    # 115 tests
+python3 -m unittest discover -s tests -t . -v    # 124 tests
 ```
 Python 3.12, standard library only. Exit code 1 when a product is in LOSS state, 2 on input error.
 

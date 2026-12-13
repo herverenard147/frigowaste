@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "author": "frigowaste",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "mains", "top": -60, "left": 120, "attrs": { "value": "1" } },
+    { "type": "wokwi-ntc-temperature-sensor", "id": "ntc", "top": 120, "left": 160, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "mains:1", "esp:3V3", "red", [] ],
+    [ "mains:2", "esp:4", "green", [] ],
+    [ "ntc:VCC", "esp:3V3", "red", [] ],
+    [ "ntc:GND", "esp:GND.1", "black", [] ],
+    [ "ntc:OUT", "esp:34", "green", [] ]
+  ],
+  "dependencies": {}
+}

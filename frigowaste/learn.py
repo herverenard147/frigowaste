@@ -121,6 +121,7 @@ def risk_next(outages, window_days, start_hour, horizon_h):
 # ---- does the model beat the prior on this shop's own history? ----
 MIN_TRAIN = 10
 MIN_TO_TUNE = 30
+CTX_MARGIN = 0.05       # context must beat plain history by 5% (2% adopted a non-existent effect in 12-38% of no-effect worlds)
 GRID = [{"n0": n0, "sigma": sg, "ctx": ctx} for ctx in (False, True) for n0 in (5, 15, 40) for sg in ((2.0,) if not ctx else (1.0, 2.0, 4.0))]
 
 
@@ -132,14 +133,14 @@ def _crps(samples, y):
     return a - b
 
 
-def backtest(outages, params, k=12, last=120):
+def backtest(outages, params, k=12, last=120, first=None):
     """Walk-forward: forecast each cut's duration from the cuts before it only. Mean CRPS (hours) or None."""
     n = len(outages)
     if n <= MIN_TRAIN:
         return None
     gaps = gaps_before(outages)
     tot, cnt = 0.0, 0
-    for i in range(max(MIN_TRAIN, n - last), n):
+    for i in range(max(MIN_TRAIN, n - last) if first is None else first, n):
         tr = outages[:i]
         o = outages[i]
         sc, _ = scenarios(tr, 0.0, o.start.hour + o.start.minute / 60, gaps[i], k, params)
@@ -151,7 +152,7 @@ def backtest(outages, params, k=12, last=120):
 def check(outages):
     """Compares prior only, data without context, and data with context; picks parameters by walk-forward CRPS.
     Parameters are only tuned from MIN_TO_TUNE cuts on; the context model is chosen only if it beats the
-    context-free one by more than 2% (otherwise the simpler model wins)."""
+    context-free one by more than CTX_MARGIN (otherwise the simpler model wins)."""
     n = len(outages)
     if n <= MIN_TRAIN:
         return {"tested": 0, "params": dict(DEFAULT, ctx=False), "note": f"need more than {MIN_TRAIN} cuts to test the model"}
@@ -165,7 +166,7 @@ def check(outages):
     scores = [(backtest(outages, g), i) for i, g in enumerate(GRID)]
     best_plain = min((sc, i) for sc, i in scores if not GRID[i]["ctx"])
     best_ctx = min((sc, i) for sc, i in scores if GRID[i]["ctx"])
-    use_ctx = best_ctx[0] < best_plain[0] * 0.98
+    use_ctx = best_ctx[0] < best_plain[0] * (1 - CTX_MARGIN)
     chosen = GRID[best_ctx[1] if use_ctx else best_plain[1]]
     res.update(params=dict(chosen), crps_chosen=round(min(best_ctx[0], best_plain[0]) if use_ctx else best_plain[0], 3),
                note="context kept: it predicts better on this shop's history" if use_ctx else
