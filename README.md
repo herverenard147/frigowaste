@@ -30,6 +30,17 @@ In small shops and markets, a power cut or a failing compressor warms a cold roo
 | Invented safety limits | Limits come from WHO/PAHO (5 C) and the WHO 2-hour rule (`max_hours_above`); remaining values are labelled placeholders |
 | Fast spoilage of cooked food is not captured by degree-hours alone | A separate hard limit on cumulative hours above the safe temperature |
 
+## Keep the right things powered during a cut (generator, battery)
+`frigowaste.backup` is not limited to cold rooms. Give it the loads of a shop or workshop (kW, FCFA lost per hour when off, hours it can stay off before the loss starts) and the supply (generator kW and litres, optional battery kW and kWh, optional fuel price). It tries every subset of loads and returns the plan with the best net benefit that fits the generator capacity and the tank, for several outage lengths:
+```
+python3 -m frigowaste.backup data/charges.json --gen-kw 3 --fuel-l 6 --hours 2,6 --fuel-price 800
+```
+- A load stays off for its grace period, then is powered until the end, so the generator starts late and saves fuel. For a cold room the grace period comes from `frigowaste.autonomy`.
+- Generator fuel is `L/h = 0.9 + 0.25 x kW`, the line through the two datasheet points of one genset (Mahindra Powerol 8 kWe: 2.4 L/h at 75% load, 2.9 L/h at 100%; https://www.mahindrapowerol.com/gensets/gensets-7-15kva.html). The 0.9 L/h fixed part reproduces the known penalty of running a generator at low load. The table's column header is ambiguous (7.5 kVA / 10 kVA), so replace these numbers with the datasheet of your own genset.
+- Exact search over at most 16 loads; a greedy "best value per kW" rule can be beaten, and a test shows a case.
+- Example result with the placeholder loads, 3 kW generator, 6 L tank: a 2-hour cut keeps the cold room, till, lights and fans on for 2.8 L; a 6-hour cut cannot keep the cold room on (it would need 6.8 L), so the plan powers only the till and phone.
+- Not modelled: compressor start-up surge (capacity uses average kW), generator ramp-up time, battery depth-of-discharge, and any real measurement. The loads in `data/charges.json` are placeholders.
+
 ## Run
 ```
 python3 -m frigowaste.simulate data/outage.csv   # 3-hour outage sample
@@ -38,7 +49,7 @@ python3 -m frigowaste data/outage.csv --html rapport.html
 python3 -m frigowaste data/outage.csv --json
 python3 -m frigowaste.manual data/notes_exemple.txt 2026-12-01 > releves.csv   # hand notes to CSV
 python3 -m frigowaste.autonomy data/calibration_exemple.csv 30 2              # minutes before 5 C after a cut
-python3 -m unittest discover -s tests -t . -v    # 41 tests
+python3 -m unittest discover -s tests -t . -v    # 52 tests
 ```
 Python 3.12, standard library only. Exit code 1 when a product is in LOSS state, 2 on input error.
 

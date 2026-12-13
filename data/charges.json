@@ -1,0 +1,9 @@
+{
+  "_note": "PLACEHOLDERS to replace by your own measures. kw = average draw (a compressor cycles, so use measured average), loss_per_h = FCFA lost per hour once off, grace_h = hours it can stay off before the loss starts (cold room: see frigowaste.autonomy).",
+  "chambre_froide": {"kw": 1.5, "loss_per_h": 45000, "grace_h": 0.7},
+  "congelateur":    {"kw": 0.8, "loss_per_h": 12000, "grace_h": 6.0},
+  "caisse_et_telephone": {"kw": 0.2, "loss_per_h": 8000, "grace_h": 0.0},
+  "eclairage":      {"kw": 0.3, "loss_per_h": 3000, "grace_h": 0.0},
+  "ventilateurs":   {"kw": 0.6, "loss_per_h": 1000, "grace_h": 0.0},
+  "pompe_eau":      {"kw": 0.7, "loss_per_h": 2500, "grace_h": 2.0}
+}
