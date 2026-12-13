@@ -1,0 +1,7 @@
+{
+  "_note": "Placeholder values. Replace with the shop's HACCP plan. price_fcfa_kg is the shop's own price.",
+  "poisson":           {"safe_max_c": 2.0, "budget_degree_hours": 6.0,  "kg": 40, "price_fcfa_kg": 3500},
+  "viande":            {"safe_max_c": 4.0, "budget_degree_hours": 10.0, "kg": 60, "price_fcfa_kg": 3000},
+  "produits_laitiers": {"safe_max_c": 4.0, "budget_degree_hours": 14.0, "kg": 30, "price_fcfa_kg": 2000},
+  "legumes":           {"safe_max_c": 8.0, "budget_degree_hours": 40.0, "kg": 80, "price_fcfa_kg": 600}
+}

@@ -3,20 +3,25 @@
 Each product has a safe maximum temperature and an excursion budget in
 degree-hours: the area between the measured temperature and the safe maximum,
 summed over time. When the budget is used up the lot is considered lost.
-The numbers in DEFAULT_PRODUCTS are placeholders to be set from the shop's own
+The values in data/products.json are placeholders to be set from the shop's own
 HACCP plan; they are not food-safety advice.
 """
 import csv
-from dataclasses import dataclass
-from datetime import datetime
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
-DEFAULT_PRODUCTS = {
-    # name: (safe max C, budget in degree-hours, kg in stock)
-    "poisson": (2.0, 6.0, 40.0),
-    "viande": (4.0, 10.0, 60.0),
-    "produits_laitiers": (4.0, 14.0, 30.0),
-    "legumes": (8.0, 40.0, 80.0),
-}
+MAX_GAP = timedelta(minutes=60)   # longer silence = sensor probably failed
+TREND_POINTS = 6                  # readings used to estimate the warming rate
+
+
+@dataclass(frozen=True)
+class Product:
+    name: str
+    safe_max_c: float
+    budget: float
+    kg: float
+    price_fcfa_kg: float = 0.0
 
 
 @dataclass
@@ -24,40 +29,134 @@ class Status:
     product: str
     used: float
     budget: float
-    state: str          # OK, WARN, LOSS
+    state: str                     # OK, WARN, LOSS
     kg_at_risk: float
+    value_at_risk_fcfa: float
+    minutes_to_loss: float | None  # None = not heading to loss on current trend
     action: str
 
 
+@dataclass
+class Report:
+    statuses: list
+    warnings: list = field(default_factory=list)
+
+
+def load_products(path):
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    products = []
+    for name, v in raw.items():
+        if name.startswith("_"):
+            continue
+        try:
+            p = Product(name, float(v["safe_max_c"]), float(v["budget_degree_hours"]),
+                        float(v["kg"]), float(v.get("price_fcfa_kg", 0)))
+        except (KeyError, TypeError, ValueError) as e:
+            raise ValueError(f"product {name!r}: invalid or missing field ({e})") from e
+        if p.budget <= 0 or p.kg < 0 or p.price_fcfa_kg < 0:
+            raise ValueError(f"product {name!r}: budget must be > 0, kg and price >= 0")
+        products.append(p)
+    if not products:
+        raise ValueError("no product defined")
+    return products
+
+
 def read_readings(path):
-    """CSV with columns timestamp (ISO 8601), temp_c. Sorted by time."""
+    """CSV with columns timestamp (ISO 8601), temp_c. Sorted by time, bad rows rejected."""
     rows = []
     with open(path, newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            rows.append((datetime.fromisoformat(r["timestamp"]), float(r["temp_c"])))
+        for n, r in enumerate(csv.DictReader(f), start=2):
+            try:
+                rows.append((datetime.fromisoformat(r["timestamp"]), float(r["temp_c"])))
+            except (KeyError, TypeError, ValueError) as e:
+                raise ValueError(f"{path} line {n}: invalid row ({e})") from e
+    if len(rows) < 2:
+        raise ValueError(f"{path}: at least 2 readings are needed")
     rows.sort()
     return rows
 
 
+def gaps(readings):
+    """(start, end) pairs where the sensor was silent longer than MAX_GAP."""
+    return [(a[0], b[0]) for a, b in zip(readings, readings[1:]) if b[0] - a[0] > MAX_GAP]
+
+
 def excursion(readings, safe_max):
-    """Degree-hours above safe_max, trapezoid rule between consecutive readings."""
+    """Degree-hours above safe_max, trapezoid rule.
+
+    A silent gap is billed at the worse of its two edge readings (worst case)
+    instead of the trapezoid, because the room may have warmed in between.
+    """
     total = 0.0
     for (t0, c0), (t1, c1) in zip(readings, readings[1:]):
         hours = (t1 - t0).total_seconds() / 3600
-        total += hours * (max(c0 - safe_max, 0) + max(c1 - safe_max, 0)) / 2
+        if t1 - t0 > MAX_GAP:
+            total += hours * max(max(c0, c1) - safe_max, 0)
+        else:
+            total += hours * (max(c0 - safe_max, 0) + max(c1 - safe_max, 0)) / 2
     return total
 
 
-def assess(readings, products=None, warn_ratio=0.5):
-    products = products or DEFAULT_PRODUCTS
-    out = []
-    for name, (safe, budget, kg) in products.items():
-        used = excursion(readings, safe)
-        if used >= budget:
-            state, action, risk = "LOSS", "Retirer et jeter selon le plan HACCP", kg
-        elif used >= warn_ratio * budget:
-            state, action, risk = "WARN", "Vendre ou transferer en priorite vers une chambre sure", kg
+def warming_rate(readings):
+    """Degrees per hour over the last readings (least squares). 0 if too short."""
+    pts = readings[-TREND_POINTS:]
+    if len(pts) < 3:
+        return 0.0
+    t0 = pts[0][0]
+    xs = [(t - t0).total_seconds() / 3600 for t, _ in pts]
+    ys = [c for _, c in pts]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    den = sum((x - mx) ** 2 for x in xs)
+    return 0.0 if den == 0 else sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den
+
+
+def minutes_until_budget(readings, product, used):
+    """Minutes before the budget is used up if the last warming trend continues.
+
+    Returns 0 when already lost, None when the room is not warming (or is
+    already cooling) so no loss is predicted on the current trend.
+    """
+    if used >= product.budget:
+        return 0.0
+    rate = warming_rate(readings)
+    temp = readings[-1][1]
+    if rate <= 0 and temp <= product.safe_max_c:
+        return None
+    left = product.budget - used
+    if rate <= 0:                      # steady above the limit
+        over = temp - product.safe_max_c
+        return None if over <= 0 else left / over * 60
+    # temperature after h hours: temp + rate*h ; excess integral above safe_max
+    over0 = temp - product.safe_max_c
+    # solve over0*h + rate*h^2/2 = left  (valid when over0 >= 0)
+    if over0 >= 0:
+        a, b, c = rate / 2, over0, -left
+        h = (-b + (b * b - 4 * a * c) ** 0.5) / (2 * a)
+        return h * 60
+    # still below the limit but warming: first reach the limit, then accumulate
+    h0 = -over0 / rate
+    h = h0 + (2 * left / rate) ** 0.5
+    return h * 60
+
+
+def assess(readings, products, warn_ratio=0.5):
+    report = Report([])
+    for a, b in gaps(readings):
+        report.warnings.append(f"sensor silent from {a.isoformat()} to {b.isoformat()}: billed at worst case")
+    for p in products:
+        used = excursion(readings, p.safe_max_c)
+        eta = minutes_until_budget(readings, p, used)
+        if used >= p.budget:
+            state, action = "LOSS", "Retirer et jeter selon le plan HACCP"
+        elif used >= warn_ratio * p.budget or (eta is not None and eta <= 120):
+            state, action = "WARN", "Vendre ou transferer en priorite vers une chambre sure"
         else:
-            state, action, risk = "OK", "Aucune action", 0.0
-        out.append(Status(name, round(used, 2), budget, state, risk, action))
-    return out
+            state, action = "OK", "Aucune action"
+        kg = p.kg if state != "OK" else 0.0
+        report.statuses.append(Status(p.name, round(used, 2), p.budget, state, kg,
+                                      round(kg * p.price_fcfa_kg), None if eta is None else round(eta),
+                                      action))
+    order = {"LOSS": 0, "WARN": 1, "OK": 2}
+    report.statuses.sort(key=lambda s: (order[s.state], -s.value_at_risk_fcfa))
+    return report
