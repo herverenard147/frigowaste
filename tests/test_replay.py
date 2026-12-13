@@ -75,5 +75,17 @@ class FirmwareLoopTest(unittest.TestCase):
         self.assertAlmostEqual(s.outages()[0].hours * 3600, 120, delta=1)
 
 
+class WokwiCaptureTest(unittest.TestCase):
+    def test_serial_captured_from_the_wokwi_simulator(self):
+        """firmware/wokwi_serial_capture.log was copied from the Wokwi serial monitor (ESP32, sketch_wokwi_single.ino):
+        a 6.3 s cut (dropped as a blip by the store, under 20 s) then a 28.0 s cut."""
+        recs = replay.parse(open(FW / "wokwi_serial_capture.log"))
+        s = Store()
+        n, temps = replay.ingest(s, recs, EPOCH)
+        self.assertEqual(n, 5)
+        self.assertEqual([round(o.hours * 3600, 1) for o in s.outages()], [28.0])
+        self.assertTrue(all(v == 24.0 for _, v in temps))
+
+
 if __name__ == "__main__":
     unittest.main()

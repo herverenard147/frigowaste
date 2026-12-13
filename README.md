@@ -74,7 +74,27 @@ No real outage log was found (the one open Nigerian CSV looked synthetic and was
 
 Reading: a planted effect is found from 30 cuts and cuts the error by 2 to 3 times (hour) or 10 to 20% (clustering); with no effect the context is rarely adopted and costs under 1%. Limits: below 30 cuts the context is never tried (with 15 cuts it would have helped in the planted worlds: 0.86 vs 1.43), small samples are noisy, when the truth is the prior the model is up to 2% worse than the prior, and all effect sizes are ours, so this shows the method works, not that Ivorian cuts have these effects. A first run with a 2% margin adopted the absent effect in 12 to 38% of no-effect worlds at 30 to 120 cuts (seeds 0); the margin was raised to 5% and re-measured on fresh seeds (base 50000) as reported above.
 
-Sensor in simulation (`firmware/`): the mains-sensing logic (debounce, real start time of the cut, 49-day counter wrap, bounded queue) is plain C++ compiled and tested on the PC (`g++ -Werror`), run against scripted signals, and its serial output is replayed into the database (`python3 -m frigowaste.replay serial.log --start ISO`); `tests/test_replay.py` checks the whole loop (rattling edge, blip ignored, cut during boot). The Wokwi project (`sketch.ino`, `diagram.json`, scenario) was written without access to Wokwi and has never been compiled or run.
+Sensor in simulation (`firmware/`): the mains-sensing logic (debounce, real start time of the cut, 49-day counter wrap, bounded queue) is plain C++ compiled and tested on the PC (`g++ -Werror`), run against scripted signals, and its serial output is replayed into the database (`python3 -m frigowaste.replay serial.log --start ISO`); `tests/test_replay.py` checks the whole loop (rattling edge, blip ignored, cut during boot). The sensor also compiled and ran in the real Wokwi simulator (ESP32): a 28 s cut was detected and replayed into the database (`firmware/wokwi_serial_capture.log`, `tests/test_replay.py`); the Wokwi CLI scenario file was not run.
+
+## Validation on real outages (GridWatch Accra, Ghana)
+Data: nLine GridWatch Accra (CC BY-NC 4.0, https://nline.io/public-data, key obtained through nLine's form, not redistributed here). Plug-in sensors in homes and small shops report every 2 min whether mains is present. I extracted outage events per device (`gridwatch.py`) for 1 March to 30 April 2022: 34,315 clean cuts (2 min to 24 h, reliable start) on 1,134 devices. Rules and their limits are in the module docstring; a first run keyed on `site_id` (a group of about 19 devices) produced thousands of false flapping events and was thrown away.
+
+| | Accra, real | prior (Ivorian ANARE 2015) |
+|---|---|---|
+| median cut | 0.73 h | about 0.85 h |
+| mean cut | 2.33 h | 1.38 h |
+| 90th percentile | 8.0 h | about 3.8 h |
+
+Out-of-sample test (`analyse_real.py`, `data/real_eval.json`): 150 random devices with at least 20 cuts (mean 39). Fit on the first two thirds of a device's cuts, forecast the last third. Mean CRPS in hours, lower is better:
+
+| model | CRPS |
+|---|---|
+| prior only | 1.677 |
+| own history | 1.445 |
+| own history + hour + clustering, as chosen by the check | 1.419 |
+| context always on | 1.399 |
+
+Reading: a shop's own history beats the Ivorian prior by 14% on these real cuts, because the prior underestimates the long tail (mean 1.4 h against 2.3 h). The context model is adopted for 5% of devices and adds about 2% over plain history (3% if always on): on this grid, hour of day and recent cuts barely help forecast duration. The hour does matter for WHEN cuts start: far fewer start between 00h and 06h (about 500 per hour) than between 10h and 21h (about 2,000), which the risk forecast uses. Limits: Ghana not Cote d'Ivoire, two months of one season, devices at the same site share outages so devices are not independent, durations are within about 2 min, cuts over 24 h are treated as unplugged devices and dropped, cuts that end in silence are dropped (this biases durations down).
 
 ## Grid losses (context for energy-efficiency work)
 Electric transmission and distribution losses, World Bank `EG.ELC.LOSS.ZS`, % of output: Côte d'Ivoire 19.9% (2005) to 13.7% (2024); in 2024 Ghana 11.5%, Nigeria 14.2%, Senegal 16.5%, Kenya 25.8% (`data/pertes_reseau.csv`). This is utility-side loss, not a shop's own; it is context, not an input of the planner.
@@ -87,7 +107,7 @@ python3 -m frigowaste data/outage.csv --html rapport.html
 python3 -m frigowaste data/outage.csv --json
 python3 -m frigowaste.manual data/notes_exemple.txt 2026-12-01 > releves.csv   # hand notes to CSV
 python3 -m frigowaste.autonomy data/calibration_exemple.csv 30 2              # minutes before 5 C after a cut
-python3 -m unittest discover -s tests -t . -v    # 124 tests
+python3 -m unittest discover -s tests -t . -v    # 131 tests
 ```
 Python 3.12, standard library only. Exit code 1 when a product is in LOSS state, 2 on input error.
 

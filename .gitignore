@@ -1,2 +1,3 @@
 __pycache__/
 *.db
+data/gridwatch_events*.csv
