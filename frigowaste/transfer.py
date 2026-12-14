@@ -12,10 +12,10 @@ class Room:
 class Move:
     product: str
     kg: float
-    destination: str            # a room name, or "VENTE IMMEDIATE"
+    destination: str            # a room name, or "SELL AT ONCE"
 
 
-SELL = "VENTE IMMEDIATE"
+SELL = "SELL AT ONCE"
 
 
 def load_rooms(path):

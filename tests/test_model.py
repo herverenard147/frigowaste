@@ -15,8 +15,8 @@ def series(temps, step_h=1.0):
     return [(T0 + timedelta(hours=i * step_h), c) for i, c in enumerate(temps)]
 
 
-FISH = Product("poisson", 2.0, 6.0, 40, 3500)
-VEG = Product("legumes", 8.0, 40.0, 80, 600)
+FISH = Product("fish", 2.0, 6.0, 40, 3500)
+VEG = Product("vegetables", 8.0, 40.0, 80, 600)
 
 
 class ExcursionTest(unittest.TestCase):
@@ -78,11 +78,11 @@ class AssessTest(unittest.TestCase):
             rep = assess(read_readings(p), load_products("data/products.json"))
         names = [s.product for s in rep.statuses]
         states = {s.product: s.state for s in rep.statuses}
-        self.assertEqual(states["plats_cuisines"], "LOSS")      # 2-hour rule
-        self.assertEqual(states["viande"], "WARN")
-        self.assertEqual(names[0], "poisson")
-        self.assertEqual(states["legumes"], "OK")
-        self.assertEqual(names[-1], "legumes")
+        self.assertEqual(states["cooked_meals"], "LOSS")      # 2-hour rule
+        self.assertEqual(states["meat"], "WARN")
+        self.assertEqual(names[0], "fish")
+        self.assertEqual(states["vegetables"], "OK")
+        self.assertEqual(names[-1], "vegetables")
 
 
 class InputTest(unittest.TestCase):

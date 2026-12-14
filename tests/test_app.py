@@ -41,7 +41,7 @@ class AppTest(unittest.TestCase):
         p = app.plan(DEFAULT_CONFIG)
         self.assertAlmostEqual(p["elapsed_h"], 3.0)
         self.assertLessEqual(p["expected_loss_with"], p["expected_loss_without"])
-        self.assertIn("chambre_froide", p["powered"])
+        self.assertIn("cold_room", p["powered"])
 
     def test_plan_rejects_bad_input(self):
         app, _ = mk()
@@ -68,7 +68,7 @@ class AppTest(unittest.TestCase):
 
     def test_config_roundtrip(self):
         app, _ = mk()
-        self.assertEqual(app.get_config()["loads"][0]["name"], "chambre_froide")
+        self.assertEqual(app.get_config()["loads"][0]["name"], "cold_room")
         cfg = {"loads": [{"name": "a", "kw": 1, "loss_per_h": 100, "grace_h": 0}], "supply": {"gen_kw": 2, "fuel_l": 5}}
         app.put_config(cfg)
         self.assertEqual(app.get_config()["loads"][0]["name"], "a")
@@ -93,7 +93,7 @@ class AppTest(unittest.TestCase):
         with self.assertRaises(BadRequest):
             app.add_outage({"start": "2026-12-01T11:00", "end": "2026-12-01T13:00"})
         with self.assertRaises(BadRequest):
-            app.add_outage({"start": "pas une date", "end": "x"})
+            app.add_outage({"start": "not a date", "end": "x"})
 
     def test_learning_from_logged_outages_changes_forecast(self):
         app, s = mk()

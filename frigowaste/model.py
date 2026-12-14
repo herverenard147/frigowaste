@@ -177,11 +177,11 @@ def assess(readings, products, warn_ratio=0.5):
         hour_lost = p.max_hours_above is not None and hrs >= p.max_hours_above
         hour_warn = p.max_hours_above is not None and hrs >= warn_ratio * p.max_hours_above
         if used >= p.budget or hour_lost:
-            state, action = "LOSS", "Retirer et jeter selon le plan HACCP"
+            state, action = "LOSS", "Remove and discard per the HACCP plan"
         elif used >= warn_ratio * p.budget or hour_warn or (eta is not None and eta <= 120):
-            state, action = "WARN", "Vendre ou transferer en priorite vers une chambre sure"
+            state, action = "WARN", "Sell, or move first to a safe room"
         else:
-            state, action = "OK", "Aucune action"
+            state, action = "OK", "No action"
         kg = p.kg if state != "OK" else 0.0
         report.statuses.append(Status(p.name, round(used, 2), p.budget, state, kg,
                                       round(kg * p.price_fcfa_kg), None if eta is None else round(eta),

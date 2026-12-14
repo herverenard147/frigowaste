@@ -72,7 +72,7 @@ class LogFileTest(unittest.TestCase):
             self._read("start,end\n")
 
     def test_synthetic_example_loads(self):
-        self.assertGreaterEqual(len(read_log("data/coupures_exemple_SYNTHETIQUE.csv")), 20)
+        self.assertGreaterEqual(len(read_log("data/outages_example_SYNTHETIC.csv")), 20)
 
 
 FREE = Supply(gen_kw=10, fuel_l=1000, idle_l_h=0, slope_l_kwh=0)

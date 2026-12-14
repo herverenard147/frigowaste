@@ -11,11 +11,11 @@ from .model import assess, load_products, parse_readings
 
 DEFAULT_CONFIG = {
     "loads": [
-        {"name": "chambre_froide", "kw": 1.5, "loss_per_h": 45000, "grace_h": 0.7},
-        {"name": "congelateur", "kw": 0.8, "loss_per_h": 12000, "grace_h": 6.0},
-        {"name": "caisse_et_telephone", "kw": 0.2, "loss_per_h": 8000, "grace_h": 0.0},
-        {"name": "eclairage", "kw": 0.3, "loss_per_h": 3000, "grace_h": 0.0},
-        {"name": "ventilateurs", "kw": 0.6, "loss_per_h": 1000, "grace_h": 0.0},
+        {"name": "cold_room", "kw": 1.5, "loss_per_h": 45000, "grace_h": 0.7},
+        {"name": "freezer", "kw": 0.8, "loss_per_h": 12000, "grace_h": 6.0},
+        {"name": "till_and_phone", "kw": 0.2, "loss_per_h": 8000, "grace_h": 0.0},
+        {"name": "lighting", "kw": 0.3, "loss_per_h": 3000, "grace_h": 0.0},
+        {"name": "fans", "kw": 0.6, "loss_per_h": 1000, "grace_h": 0.0},
     ],
     "supply": {"gen_kw": 3.0, "fuel_l": 12.0, "fuel_price": 0, "refill_days": 4},
     "placeholder": True,
@@ -169,12 +169,12 @@ class App:
             "statuses": [asdict(s) for s in report.statuses], "warnings": report.warnings,
             "events": [{"start": e.start.isoformat(), "end": e.end.isoformat(), "kind": e.kind, "peak_c": e.peak_c,
                         "minutes": e.minutes} for e in events],
-            "moves": [asdict(m) for m in moves], "alert": alert.message("Chambre froide", report, moves, events),
+            "moves": [asdict(m) for m in moves], "alert": alert.message("Cold room", report, moves, events),
             "series": [[t.isoformat(), c] for t, c in readings],
             "limits": {p.name: p.safe_max_c for p in products},
         }
 
-    # -- journal
+    # -- log
     def add_outage(self, body):
         try:
             def ts(v):

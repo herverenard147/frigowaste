@@ -1,12 +1,12 @@
-# Sources des chiffres (consultees le 2026-12-13)
-- Banque mondiale, Enterprise Survey Cote d'Ivoire 2023 (fiche pays, telechargee dans 00-recherche/donnees/es_civ.pdf): 3,5 coupures dans un mois typique, 80,3 % des entreprises touchees. La duree par coupure n'est pas dans la fiche.
-- Rapport JICA, diagnostic du secteur de l'energie en Cote d'Ivoire (00-recherche/donnees/jica.pdf), tableau 2.14, chiffres ANARE-CI de 2015: hors evenement exceptionnel SAIDI 30 h 21 min, SAIFI 33; evenements exceptionnels 27 h 45 min, 9 coupures. Le rapport precise que la methode de calcul n'est pas confirmee comme equivalente aux normes internationales.
-- Un article de presse de 2026 cite une duree moyenne passee de 47 h (2011) a 18 h (fin 2025) sans preciser l'indicateur: non utilise.
-- Banque mondiale WDI EG.ELC.LOSS.ZS (pertes reseau): data/pertes_reseau.csv.
-## Hypotheses non sourcees
-- Chaque classe de coupure suit une loi exponentielle (les moyennes sont sourcees, la forme non).
-- Le poids des donnees du commerce face au prior (N0 = 15 coupures), la largeur horaire (2 h) et le seuil de grappe (6 h) sont des choix de conception, pas des mesures.
-- Puissances typiques d'appareils (frigo 75-150 W, congelateur coffre 45-85 W moyen, ventilateur 24-100 W, LED 9-10 W, routeur 5-20 W): ordres de grandeur de sources grand public (EngineeringToolbox, Wholesale Solar, Consumer NZ). A mesurer avec une prise-wattmetre.
+# Sources of the figures (consulted 2026-12-13)
+- World Bank, Enterprise Survey Cote d'Ivoire 2023 (country sheet, downloaded to 00-recherche/donnees/es_civ.pdf): 3.5 outages in a typical month, 80.3 % of firms affected. The duration per outage is not in the sheet.
+- JICA report, diagnosis of the energy sector in Cote d'Ivoire (00-recherche/donnees/jica.pdf), table 2.14, ANARE-CI figures for 2015: excluding exceptional events SAIDI 30 h 21 min, SAIFI 33; exceptional events 27 h 45 min, 9 outages. The report states that the calculation method is not confirmed as equivalent to international standards.
+- A 2026 press article quotes a mean duration falling from 47 h (2011) to 18 h (end 2025) without naming the indicator: not used.
+- World Bank WDI EG.ELC.LOSS.ZS (grid losses): data/grid_losses.csv.
+## Unsourced assumptions
+- Each outage class follows an exponential distribution (the means are sourced, the shape is not).
+- The weight of the shop's own data against the prior (N0 = 15 outages), the hourly width (2 h) and the cluster threshold (6 h) are design choices, not measurements.
+- Typical appliance power (fridge 75-150 W, chest freezer 45-85 W average, fan 24-100 W, LED 9-10 W, router 5-20 W): orders of magnitude from consumer sources (EngineeringToolbox, Wholesale Solar, Consumer NZ). To be measured with a plug-in power meter.
 
 ## Real outage datasets found (2026-12-13)
 - nLine GridWatch Accra (Ghana): 1,300+ plug sensors in homes and small shops, July 2018 to July 2023, 2-minute readings with power state, CC BY-NC 4.0, https://nline.io/public-data. Used: 1 March to 30 April 2022 (see README). Access needs a web form that returns an API key (obtained; key kept outside the repository). Outages are derived from the readings, not provided as labelled events. Closest match to a Ivorian shop.

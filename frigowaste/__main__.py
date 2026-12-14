@@ -13,7 +13,7 @@ def main(argv):
     ap.add_argument("readings", help="CSV: timestamp,temp_c")
     ap.add_argument("--products", default="data/products.json")
     ap.add_argument("--rooms", default="data/rooms.json", help="other rooms able to take stock")
-    ap.add_argument("--name", default="Chambre froide A")
+    ap.add_argument("--name", default="Cold room A")
     ap.add_argument("--html", metavar="FILE", help="write a self-contained HTML report")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     args = ap.parse_args(argv[1:])
@@ -39,7 +39,7 @@ def main(argv):
     else:
         for w in report.warnings:
             print("ATTENTION:", w)
-        print(f"{'produit':<18}{'etat':<6}{'utilise/budget':>16}{'kg':>6}{'FCFA a risque':>15}{'perte dans':>12}")
+        print(f"{'product':<18}{'state':<6}{'used/budget':>16}{'kg':>6}{'FCFA at risk':>15}{'loss in':>12}")
         for s in report.statuses:
             eta = "-" if s.minutes_to_loss is None else f"{s.minutes_to_loss} min"
             print(f"{s.product:<18}{s.state:<6}{f'{s.used}/{s.budget}':>16}{s.kg_at_risk:>6.0f}"

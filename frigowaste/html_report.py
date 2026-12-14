@@ -48,16 +48,16 @@ def render(room_name, readings, products, report, moves, events, alert_text):
     ev = "".join(f"<li>{e.start:%d/%m %H:%M}: {e.kind}, {e.minutes} min, pic {e.peak_c:.1f} C</li>" for e in events) \
         or "<li>Aucun depassement</li>"
     mv = "".join(f"<li>{escape(m.product)} {m.kg:.0f} kg &rarr; "
-                 f"{'vendre tout de suite' if m.destination == SELL else escape(m.destination)}</li>"
-                 for m in moves) or "<li>Rien a deplacer</li>"
+                 f"{'sell at once' if m.destination == SELL else escape(m.destination)}</li>"
+                 for m in moves) or "<li>Nothing to move</li>"
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>FrigoWaste - {escape(room_name)}</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:780px;margin:1rem auto;padding:0 1rem;color:#212121}}
 table{{border-collapse:collapse;width:100%}}td,th{{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left}}
 pre{{background:#f5f5f5;padding:10px;white-space:pre-wrap}}</style></head><body>
 <h1>FrigoWaste - {escape(room_name)}</h1>{_chart(readings, limits)}
-<h2>Produits</h2><table><tr><th>Produit</th><th>Etat</th><th>Budget</th><th>kg</th><th>FCFA</th><th>Perte dans</th></tr>{''.join(rows)}</table>
-<h2>Evenements</h2><ul>{ev}</ul><h2>Plan de transfert</h2><ul>{mv}</ul>
+<h2>Products</h2><table><tr><th>Product</th><th>State</th><th>Budget</th><th>kg</th><th>FCFA</th><th>Loss in</th></tr>{''.join(rows)}</table>
+<h2>Events</h2><ul>{ev}</ul><h2>Transfer plan</h2><ul>{mv}</ul>
 <h2>Message d'alerte</h2><pre>{escape(alert_text)}</pre>
-<p><small>Seuils et prix fictifs a remplacer par le plan HACCP. Donnees simulees si le fichier vient de frigowaste.simulate.</small></p>
+<p><small>Thresholds and prices are placeholders to replace with the HACCP plan. Data is simulated if the file comes from frigowaste.simulate.</small></p>
 </body></html>"""

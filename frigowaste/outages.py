@@ -108,16 +108,16 @@ def main(argv):
         print(f"error: {e}", file=sys.stderr)
         return 2
     s = summary(o)
-    print(f"{s['n']} coupures sur {s['window_days']} jours = {s['cuts_per_30_days']} par 30 jours")
-    print(f"duree : moyenne {s['mean_h']} h, mediane {s['median_h']} h, 90% < {s['p90_h']} h, max {s['max_h']} h")
+    print(f"{s['n']} cuts over {s['window_days']} days = {s['cuts_per_30_days']} per 30 days")
+    print(f"duration: mean {s['mean_h']} h, median {s['median_h']} h, 90% < {s['p90_h']} h, max {s['max_h']} h")
     if not s["reliable"]:
-        print(f"ATTENTION: seulement {s['n']} coupures (moins de 20) : estimations fragiles.")
+        print(f"WARNING: only {s['n']} cuts (fewer than 20): estimates are fragile.")
     prof = hour_profile(o)
     top = sorted(range(24), key=lambda h: -prof[h])[:3]
-    print("heures de debut les plus frequentes : " + ", ".join(f"{h}h ({prof[h]:.0%})" for h in top))
+    print("most frequent start hours: " + ", ".join(f"{h}h ({prof[h]:.0%})" for h in top))
     for e in (0.5, 1, 2, 4):
         r = expected_remaining([x.hours for x in o], e)
-        print(f"deja {e} h : " + ("hors historique" if r is None else f"reste en moyenne {r:.1f} h"))
+        print(f"already {e} h : " + ("beyond the history" if r is None else f"{r:.1f} h left on average"))
     return 0
 
 

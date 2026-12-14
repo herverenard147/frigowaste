@@ -69,7 +69,7 @@ class PlanTest(unittest.TestCase):
 
 class LoadFileTest(unittest.TestCase):
     def test_example_file_loads(self):
-        self.assertEqual(len(load_loads("data/charges.json")), 6)
+        self.assertEqual(len(load_loads("data/loads.json")), 6)
 
 
 if __name__ == "__main__":

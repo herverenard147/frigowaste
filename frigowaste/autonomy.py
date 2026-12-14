@@ -54,8 +54,8 @@ def main(argv):
     amb, start = float(argv[2]), float(argv[3])
     h5 = hours_to_reach(start, amb, tau, 5.0)
     print(f"tau = {tau:.2f} h")
-    print("Temps avant 5 C (porte fermee) : " + ("jamais" if h5 is None else f"{h5 * 60:.0f} min"))
-    print("Regle : si la coupure annoncee depasse ce temps, deplacer ou vendre les lots avant la coupure.")
+    print("Time before 5 C (door closed): " + ("never" if h5 is None else f"{h5 * 60:.0f} min"))
+    print("Rule: if the announced cut lasts longer than this, move or sell the lots before the cut.")
     return 0
 
 

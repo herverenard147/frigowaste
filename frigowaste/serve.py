@@ -120,7 +120,7 @@ def serve(host="127.0.0.1", port=8765, db="frigowaste.db", token=None, tz=0.0,
         while not stop.wait(60):
             store.beat()
     threading.Thread(target=beater, daemon=True).start()
-    print(f"http://{host}:{port}/  (base {db})" + ("  coupure detectee au demarrage" if found else ""))
+    print(f"http://{host}:{port}/  (base {db})" + ("  cut detected at startup" if found else ""))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

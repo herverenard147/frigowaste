@@ -40,36 +40,36 @@ class EventsTest(unittest.TestCase):
 class TransferTest(unittest.TestCase):
     def setUp(self):
         r = series([1, 1, 2, 3, 4, 5], step_min=15)
-        self.products = [Product("viande", 4.0, 2.0, 60, 3000), Product("lait", 4.0, 2.0, 30, 2000)]
+        self.products = [Product("meat", 4.0, 2.0, 60, 3000), Product("lait", 4.0, 2.0, 30, 2000)]
         self.report = assess(r, self.products)
 
     def test_best_value_per_kg_gets_space_first_and_rest_is_sold(self):
         states = {s.product: s.state for s in self.report.statuses}
-        self.assertEqual(states, {"viande": "WARN", "lait": "WARN"})
-        moves = plan(self.report.statuses, {"viande": 3000, "lait": 2000}, [Room("B", 40)])
-        self.assertEqual(moves[0].product, "viande")
+        self.assertEqual(states, {"meat": "WARN", "lait": "WARN"})
+        moves = plan(self.report.statuses, {"meat": 3000, "lait": 2000}, [Room("B", 40)])
+        self.assertEqual(moves[0].product, "meat")
         self.assertEqual((moves[0].kg, moves[0].destination), (40, "B"))
         sold = {m.product: m.kg for m in moves if m.destination == SELL}
-        self.assertEqual(sold, {"viande": 20, "lait": 30})
+        self.assertEqual(sold, {"meat": 20, "lait": 30})
 
     def test_total_moved_equals_total_at_risk(self):
-        moves = plan(self.report.statuses, {"viande": 3000, "lait": 2000}, [Room("B", 25), Room("C", 10)])
+        moves = plan(self.report.statuses, {"meat": 3000, "lait": 2000}, [Room("B", 25), Room("C", 10)])
         self.assertAlmostEqual(sum(m.kg for m in moves), 90)
 
     def test_lost_lots_are_not_moved(self):
         r = series([10] * 12, step_min=30)
-        rep = assess(r, [Product("poisson", 2.0, 1.0, 40, 3500)])
-        self.assertEqual(plan(rep.statuses, {"poisson": 3500}, [Room("B", 100)]), [])
+        rep = assess(r, [Product("fish", 2.0, 1.0, 40, 3500)])
+        self.assertEqual(plan(rep.statuses, {"fish": 3500}, [Room("B", 100)]), [])
 
 
 class OutputTest(unittest.TestCase):
     def test_alert_ok(self):
-        rep = assess(series([1.5] * 6), [Product("viande", 4.0, 10, 60, 3000)])
-        self.assertIn("Aucune action", alert.message("A", rep, [], []))
+        rep = assess(series([1.5] * 6), [Product("meat", 4.0, 10, 60, 3000)])
+        self.assertIn("No action", alert.message("A", rep, [], []))
 
     def test_html_is_self_contained_and_escaped(self):
         r = series([1, 2, 6, 7, 8, 3])
-        prods = [Product("viande", 4.0, 2.0, 60, 3000)]
+        prods = [Product("meat", 4.0, 2.0, 60, 3000)]
         rep = assess(r, prods)
         html = html_report.render("<script>x</script>", r, prods, rep, [], find_events(r, 4), "msg")
         self.assertNotIn("<script>x", html)

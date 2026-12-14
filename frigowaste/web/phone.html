@@ -1,21 +1,21 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Capteur secteur</title><link rel="stylesheet" href="/style.css"></head><body>
-<main><div class="card"><h2>Capteur secteur (telephone)</h2>
-<p>Laissez ce telephone branche au secteur et cette page ouverte. Il signale au serveur (avec l'heure exacte, et garde les evenements en attente si le serveur est sans courant) quand la charge s'arrete (coupure) et reprend (retour du courant).</p>
-<div id="s" class="status ok">En attente...</div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mains sensor</title><link rel="stylesheet" href="/style.css"></head><body>
+<main><div class="card"><h2>Mains sensor (phone)</h2>
+<p>Leave this phone plugged into the mains with this page open. It tells the server (with the exact time, and keeps events queued if the server has no power) when charging stops (cut) and resumes (power back).</p>
+<div id="s" class="status ok">Waiting...</div>
 <p class="mute" id="n"></p>
-<label>Jeton (si le serveur en exige un)</label><input id="tok" type="password">
-<p class="mute">Necessite l'API Battery de Chrome sur Android. Si elle est absente, utilisez un autre capteur. Le telephone doit rester allume.</p></div></main>
+<label>Token (if the server requires one)</label><input id="tok" type="password">
+<p class="mute">Needs the Battery API of Chrome on Android. If it is missing, use another sensor. The phone must stay on.</p></div></main>
 <script>
 const s=document.getElementById('s'),n=document.getElementById('n'),tok=document.getElementById('tok');
 tok.value=localStorage.getItem('token')||'';tok.onchange=()=>localStorage.setItem('token',tok.value);
 const Q='queue';const q=()=>JSON.parse(localStorage.getItem(Q)||'[]');
 async function flush(){let items=q();while(items.length){const it=items[0];try{const r=await fetch('/api/mains',{method:'POST',headers:{'Content-Type':'application/json','X-Token':tok.value},body:JSON.stringify(it)});
- if(!r.ok&&r.status!==400){n.textContent='Refuse ('+r.status+')';return}}catch(e){n.textContent='Serveur injoignable, evenements gardes ('+items.length+')';return}
- items.shift();localStorage.setItem(Q,JSON.stringify(items))}n.textContent='Tout est envoye '+new Date().toLocaleTimeString()}
+ if(!r.ok&&r.status!==400){n.textContent='Refused ('+r.status+')';return}}catch(e){n.textContent='Server unreachable, events kept ('+items.length+')';return}
+ items.shift();localStorage.setItem(Q,JSON.stringify(items))}n.textContent='Everything sent '+new Date().toLocaleTimeString()}
 function send(ok){const items=q();items.push({ok,ts:Date.now()/1000});localStorage.setItem(Q,JSON.stringify(items));flush()}
 setInterval(flush,15000);
-function show(c){s.className='status '+(c?'ok':'cut');s.textContent=c?'Secteur present (charge en cours)':'COUPURE (plus de charge)'}
-if(!navigator.getBattery){s.className='status cut';s.textContent='API Battery indisponible sur ce navigateur'}
+function show(c){s.className='status '+(c?'ok':'cut');s.textContent=c?'Mains present (charging)':'CUT (not charging)'}
+if(!navigator.getBattery){s.className='status cut';s.textContent='Battery API not available in this browser'}
 else navigator.getBattery().then(b=>{let last=b.charging;show(last);b.addEventListener('chargingchange',()=>{if(b.charging!==last){last=b.charging;show(last);send(last)}})})
 </script></body></html>

@@ -238,7 +238,7 @@ def main(argv):
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    print(f"{'coupure':>8} {'perte sans':>11} {'perte avec':>11} {'fuel L':>7}  alimenter")
+    print(f"{'cut':>8} {'loss without':>12} {'loss with':>11} {'fuel L':>7}  supplied")
     for p in plans:
         print(f"{p.hours:>6.1f} h {p.loss_without_backup:>11} {p.loss_with_plan:>11} {p.fuel_l:>7}  "
               f"{', '.join(p.powered) or '(rien)'}" + (f"  [{p.note}]" if p.note else ""))
@@ -266,15 +266,15 @@ def _main_expected(a):
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    print(f"Historique : {s['n']} coupures, {s['cuts_per_30_days']} par 30 jours, mediane {s['median_h']} h"
-          + ("" if s["reliable"] else "  [ATTENTION: moins de 20 coupures]"))
-    print(f"Coupure deja en cours depuis {a.elapsed} h ; {len(sc)} scenarios de duree restante")
-    print(f"Carburant alloue a CETTE coupure : {fuel:.1f} L" + (f" (reservoir {a.fuel_l} L etale sur {a.refill_days} jours)" if a.refill_days is not None else ""))
+    print(f"History: {s['n']} cuts, {s['cuts_per_30_days']} per 30 days, median {s['median_h']} h"
+          + ("" if s["reliable"] else "  [WARNING: fewer than 20 cuts]"))
+    print(f"Cut already running for {a.elapsed} h ; {len(sc)} remaining-duration scenarios")
+    print(f"Fuel allocated to THIS cut: {fuel:.1f} L" + (f" (tank {a.fuel_l} L spread over {a.refill_days} days)" if a.refill_days is not None else ""))
     print(f"Alimenter : {', '.join(ep.powered) or '(rien)'}")
     print(f"Laisser eteint : {', '.join(ep.off) or '(rien)'}")
-    print(f"Perte attendue : {ep.expected_loss_without} -> {ep.expected_loss_with} FCFA ; carburant attendu {ep.expected_fuel} L ; "
-          f"risque de reservoir vide : {ep.prob_tank_empty:.0%}")
-    print("Priorite (valeur par litre, du dernier a couper au premier a couper) : " + " > ".join(ep.ranking))
+    print(f"Expected loss: {ep.expected_loss_without} -> {ep.expected_loss_with} FCFA ; expected fuel {ep.expected_fuel} L ; "
+          f"risk of an empty tank: {ep.prob_tank_empty:.0%}")
+    print("Priority (value per litre, last to switch off first): " + " > ".join(ep.ranking))
     return 0
 
 
